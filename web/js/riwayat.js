@@ -1,13 +1,35 @@
-/* My Trip - layar Riwayat: daftar potongan per hari, hapus satu potongan utuh, ekspor KML, info, impor PDF (tombol tersembunyi) */
+/* My Trip - halaman Riwayat: daftar 30 hari, rincian per hari, hapus satu trip utuh, ekspor KML, info, impor PDF (tombol tersembunyi) */
 (function () {
   'use strict';
-  var MT = window.MT, $ = MT.$, key = MT.dayKey(Date.now());
+  var MT = window.MT, $ = MT.$, key = MT.dayKey(Date.now()), view = 'month';
 
   function todayKey() { return MT.dayKey(Date.now()); }
   function shift(k, n) { var a = k.split('-'), d = new Date(+a[0], +a[1] - 1, +a[2] + n); return MT.dayKey(d.getTime()); }
 
+  function setView(v) {
+    view = v;
+    $('monthView').style.display = v === 'month' ? 'block' : 'none';
+    $('dayView').style.display = v === 'day' ? 'block' : 'none';
+    $('v-riw').scrollTop = 0;
+  }
+
+  function renderMonth() {
+    return MT.P.listTrips().then(function (r) {
+      var by = {}, lim = shift(todayKey(), -29);
+      (r.trips || []).forEach(function (t) {
+        var k = MT.dayKey(t.t0);
+        if (k < lim) return;
+        var o = by[k] || (by[k] = { n: 0, d: 0 }); o.n++; o.d += t.dist || 0;
+      });
+      var days = Object.keys(by).sort().reverse(), h = '';
+      days.forEach(function (k) {
+        h += '<div class="mrow" data-k="' + k + '"><b>' + MT.hdrDate(k) + '</b><span>' + by[k].n + ' trip · ' + MT.km(by[k].d) + ' km</span></div>';
+      });
+      $('monthList').innerHTML = h || '<div class="empty">Belum ada trip dalam 30 hari terakhir.</div>';
+    });
+  }
+
   function renderDay() {
-    MT.selDay = key;
     $('dDate').value = key; $('dDate').max = todayKey();
     $('dNext').disabled = key >= todayKey();
     return MT.tripsOfDay(key).then(function (tr) {
@@ -17,12 +39,13 @@
       var h = '';
       tr.forEach(function (t, i) {
         var hrs = Math.max(1 / 3600, (t.t1 - t.t0) / 3600000);
-        h += '<div class="trip"><div class="h"><b>Potongan ' + (i + 1) + '</b><span>' + MT.hm(t.t0) + ' – ' + MT.hm(t.t1) + '</span></div>' +
+        h += '<div class="trip"><div class="h"><b>Trip ' + (i + 1) + '</b><span>' + MT.hm(t.t0) + ' – ' + MT.hm(t.t1) + '</span></div>' +
           '<div class="m">' + MT.km(t.dist) + ' km · maks ' + Math.round(t.max) + ' km/j · rata-rata ' + Math.round(t.dist / 1000 / hrs) + ' km/j · ' + MT.dur(t.t1 - t.t0) + '</div>' +
           '<div class="row"><button class="btn sm" data-v="' + MT.esc(t.id) + '">Lihat di peta</button><button class="btn sm danger" data-d="' + MT.esc(t.id) + '">Hapus</button></div></div>';
       });
-      $('tripList').innerHTML = h || '<div class="empty">Tidak ada potongan pada hari ini.</div>';
+      $('tripList').innerHTML = h || '<div class="empty">Tidak ada trip pada hari ini.</div>';
       $('btnKml').disabled = !tr.length;
+      $('toMap').disabled = !tr.length;
       $('kmlNote').textContent = tr.length ? 'Berkas: ' + MT.kmlName(key) : 'Tidak ada yang bisa diekspor.';
       MT.trips = tr;
     });
@@ -31,16 +54,21 @@
   function kv(a, b) { return '<div class="kv"><span>' + a + '</span><b>' + MT.esc(b) + '</b></div>'; }
   function renderInfo() {
     var pf = MT.profile || {}, p = MT.pdf.info();
-    Promise.all([MT.TC.size(), MT.P.listDeleted().catch(function () { return { trips: [] }; })]).then(function (r) {
+    return Promise.all([MT.TC.size(), MT.P.listDeleted().catch(function () { return { trips: [] }; })]).then(function (r) {
       var mb = (r[0] / 1048576).toFixed(0), del = (r[1].trips || []).length;
-      $('info').innerHTML = kv('Nama', pf.nama || '-') + kv('NIP', pf.nip || '-') + kv('Ponsel', pf.model || '-') + kv('ID perangkat', pf.androidId || '-') +
+      $('info').innerHTML = kv('Nama', pf.nama || '-') + kv('NIP', pf.nip || '-') + kv('Seri ponsel', pf.model || '-') + kv('ID perangkat', pf.androidId || '-') +
         kv('Cache peta satelit', mb + ' MB dari ' + Math.round(MT.TC.cap / 1048576) + ' MB') +
         kv('Peta PDF', p ? p.name + ' (' + (p.bytes / 1048576).toFixed(1) + ' MB)' : 'Belum ada') +
-        kv('Potongan dihapus', String(del));
+        kv('Trip dihapus', String(del));
     });
   }
 
-  MT.riwayat = { show: function () { key = MT.selDay || key; renderDay(); renderInfo(); } };
+  function refresh() { return view === 'day' ? renderDay() : Promise.all([renderMonth(), renderInfo()]); }
+
+  MT.riwayat = {
+    show: function () { refresh(); },
+    reset: function () { setView('month'); }
+  };
 
   function pickPdf() {
     if (MT.sheetOpen) return;
@@ -51,10 +79,18 @@
   }
 
   MT.initRiwayat = function () {
+    setView('month');
+    $('monthList').onclick = function (e) {
+      var r = e.target.closest && e.target.closest('.mrow');
+      if (!r) return;
+      key = r.getAttribute('data-k'); setView('day'); renderDay();
+    };
+    $('toMonth').onclick = function () { setView('month'); renderMonth(); };
+    $('toMap').onclick = function () { MT.lintasan.focus(key, null); MT.go('map'); };
     $('dPrev').onclick = function () { key = shift(key, -1); renderDay(); };
     $('dNext').onclick = function () { if (key < todayKey()) { key = shift(key, 1); renderDay(); } };
     $('dDate').onchange = function () { if (this.value && this.value <= todayKey()) { key = this.value; renderDay(); } };
-    MT.on('trips', function () { if (MT.tab === 'riw') renderDay(); });
+    MT.on('trips', function () { if (MT.tab === 'riw') refresh(); });
 
     $('tripList').onclick = function (e) {
       var v = e.target.getAttribute('data-v'), d = e.target.getAttribute('data-d');
@@ -62,8 +98,8 @@
       if (d) {
         var t = (MT.trips || []).filter(function (x) { return String(x.id) === d; })[0];
         if (!t) return;
-        MT.confirm('Hapus potongan ini?', MT.hm(t.t0) + '–' + MT.hm(t.t1) + ' · ' + MT.km(t.dist) + ' km\n\nSeluruh potongan dihapus (tidak bisa sebagian). Penghapusan dicatat dan ikut tertulis di KML.', 'Hapus', function () {
-          MT.P.deleteTrip({ id: d }).then(function () { MT.toast('Potongan dihapus'); renderDay(); renderInfo(); MT.daySum(); MT.lintasan.reload(); });
+        MT.confirm('Hapus trip ini?', MT.hm(t.t0) + '–' + MT.hm(t.t1) + ' · ' + MT.km(t.dist) + ' km\n\nSeluruh trip dihapus (tidak bisa sebagian). Penghapusan dicatat dan ikut tertulis di KML.', 'Hapus', function () {
+          MT.P.deleteTrip({ id: d }).then(function () { MT.toast('Trip dihapus'); renderDay(); MT.daySum(); MT.lintasan.reload(); });
         }, true);
       }
     };
@@ -71,12 +107,12 @@
     $('btnKml').onclick = function () {
       var b = this; b.disabled = true;
       MT.buildKml(key).then(function (r) {
-        if (!r) { MT.toast('Tidak ada potongan pada hari ini'); return; }
+        if (!r) { MT.toast('Tidak ada trip pada hari ini'); return; }
         return MT.saveText(r.name, r.text);
       }).catch(function (e) { MT.toast('Gagal membuat KML: ' + (e && e.message || e), 4000); }).then(function () { b.disabled = false; });
     };
 
-    // tombol tersembunyi: tekan lama di ruang kosong sebelah kanan judul (hanya di tab Riwayat)
+    // tombol tersembunyi: tekan lama di ruang kosong sebelah kanan judul (hanya di halaman Riwayat)
     var tm = 0, sx = 0, sy = 0, z = $('topR');
     function cancel() { clearTimeout(tm); tm = 0; }
     z.addEventListener('pointerdown', function (e) {

@@ -49,8 +49,8 @@
     else { b.className = 'recbtn start'; b.textContent = 'Mulai merekam'; }
     var t = '';
     if (!s.session) t = 'Belum merekam';
-    else if (s.state === 'rec') t = '<b>Merekam</b> · potongan berjalan';
-    else t = '<b>Menunggu bergerak</b> · potongan baru otomatis dimulai';
+    else if (s.state === 'rec') t = '<b>Merekam</b> · trip berjalan';
+    else t = '<b>Menunggu bergerak</b> · trip baru otomatis dimulai';
     $('stLine').innerHTML = t;
     var w = '';
     if (s.session && !s.permission) w = 'Izin lokasi dicabut. Buka Pengaturan ponsel, izinkan lokasi untuk My Trip.';
@@ -63,7 +63,7 @@
   function daySum() {
     MT.tripsOfDay(MT.dayKey(Date.now())).then(function (tr) {
       var d = 0, i; for (i = 0; i < tr.length; i++) d += tr[i].dist || 0;
-      $('daySum').innerHTML = tr.length ? 'Hari ini: <b style="color:var(--tx)">' + tr.length + ' potongan</b> · ' + MT.km(d) + ' km' : 'Belum ada potongan tercatat hari ini.';
+      $('daySum').innerHTML = 'Hari ini: <b style="color:var(--tx)">' + tr.length + ' trip</b> · ' + MT.km(d) + ' km';
     });
   }
 
@@ -97,7 +97,7 @@
 
     $('btnRec').onclick = function () {
       if (MT.S.session) {
-        MT.confirm('Berhenti merekam?', 'Potongan yang sedang berjalan disimpan. Perekaman berhenti sampai Anda menekan Mulai lagi.', 'Berhenti', function () {
+        MT.confirm('Berhenti merekam?', 'Trip yang sedang berjalan disimpan. Perekaman berhenti sampai Anda menekan Mulai lagi.', 'Berhenti', function () {
           MT.P.stop().then(function (o) { setStatus(o); daySum(); MT.emit('trips'); });
         }, true);
         return;

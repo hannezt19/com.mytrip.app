@@ -1,4 +1,4 @@
-/* My Trip - ekspor KML satu hari: nama-nip-hari-tgl-bln-thn.kml, berisi semua potongan hari itu */
+/* My Trip - ekspor KML satu hari: nama-nip-hari-tgl-bln-thn.kml, berisi semua trip hari itu */
 (function () {
   'use strict';
   var MT = window.MT, p2 = MT.p2;
@@ -8,7 +8,7 @@
 
   MT.kmlName = function (key) {
     var d = keyDate(key), pf = MT.profile || { nama: 'x', nip: '0' };
-    return (MT.slug(pf.nama) || 'pengguna') + '-' + pf.nip + '-' + MT.HARI[d.getDay()] + '-' + p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2) + '.kml';
+    return (MT.slug(pf.depan || pf.nama) || 'pengguna') + '-' + pf.nip + '-' + MT.HARI[d.getDay()] + '-' + p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2) + '.kml';
   };
 
   MT.tripsOfDay = function (key) {
@@ -37,10 +37,10 @@
         trips.forEach(function (t, k) {
           var pts = all[k], coords = pts.map(function (p) { return p.lng.toFixed(6) + ',' + p.lat.toFixed(6) + ',' + Math.round(p.alt); }).join(' ');
           var durH = Math.max(1 / 3600, (t.t1 - t.t0) / 3600000), avg = (t.dist / 1000) / durH;
-          var lbl = 'Potongan ' + (k + 1) + ' · ' + MT.hm(t.t0) + '–' + MT.hm(t.t1);
+          var lbl = 'Trip ' + (k + 1) + ' · ' + MT.hm(t.t0) + '–' + MT.hm(t.t1);
           var desc = 'Jarak ' + MT.km(t.dist) + ' km, maks ' + Math.round(t.max) + ' km/j, rata-rata ' + Math.round(avg) + ' km/j, durasi ' + MT.dur(t.t1 - t.t0);
           var f = '<Folder><name>' + xml(lbl) + '</name>';
-          f += '<Placemark><name>' + xml('Potongan ' + (k + 1)) + '</name><description>' + xml(desc) + '</description><styleUrl>#s' + (k % COLORS.length) + '</styleUrl>' +
+          f += '<Placemark><name>' + xml('Trip ' + (k + 1)) + '</name><description>' + xml(desc) + '</description><styleUrl>#s' + (k % COLORS.length) + '</styleUrl>' +
             '<TimeSpan><begin>' + new Date(t.t0).toISOString() + '</begin><end>' + new Date(t.t1).toISOString() + '</end></TimeSpan>' +
             '<ExtendedData><Data name="jarak_km"><value>' + (t.dist / 1000).toFixed(3) + '</value></Data><Data name="maks_kmj"><value>' + Math.round(t.max * 10) / 10 + '</value></Data><Data name="rata_kmj"><value>' + avg.toFixed(1) + '</value></Data><Data name="mulai"><value>' + MT.hms(t.t0) + '</value></Data><Data name="selesai"><value>' + MT.hms(t.t1) + '</value></Data><Data name="titik"><value>' + pts.length + '</value></Data></ExtendedData>' +
             '<LineString><tessellate>1</tessellate><coordinates>' + coords + '</coordinates></LineString></Placemark>';
@@ -53,14 +53,14 @@
         });
         var delTxt = dels.map(function (d) { return MT.hm(d.t0) + '–' + MT.hm(d.t1) + ' ' + MT.km(d.dist || 0) + ' km'; }).join('; ');
         var ed = [
-          ['nama', pf.nama], ['nip', pf.nip], ['id_perangkat', pf.androidId], ['tipe_ponsel', pf.model],
+          ['nama_depan', pf.depan], ['nama_belakang', pf.belakang], ['nip', pf.nip], ['id_perangkat', pf.androidId], ['seri_ponsel', pf.model],
           ['tanggal', key], ['hari', MT.HARI[keyDate(key).getDay()]], ['diekspor', new Date().toISOString()],
-          ['jumlah_potongan', trips.length], ['total_km', (totM / 1000).toFixed(3)],
-          ['potongan_dihapus', dels.length], ['ringkasan_dihapus', delTxt], ['aplikasi', 'My Trip 0.1.0']
+          ['jumlah_trip', trips.length], ['total_km', (totM / 1000).toFixed(3)],
+          ['trip_dihapus', dels.length], ['ringkasan_dihapus', delTxt], ['aplikasi', 'My Trip 0.2.0']
         ].map(function (x) { return '<Data name="' + x[0] + '"><value>' + xml(x[1]) + '</value></Data>'; }).join('');
         var text = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
           '<name>' + xml(name.replace(/\.kml$/, '')) + '</name>' +
-          '<description>' + xml(pf.nama + ' · NIP ' + pf.nip + ' · ' + MT.dayLabel(key) + ' · ' + trips.length + ' potongan · ' + MT.km(totM) + ' km') + '</description>' +
+          '<description>' + xml(pf.nama + ' · NIP ' + pf.nip + ' · ' + MT.dayLabel(key) + ' · ' + trips.length + ' trip · ' + MT.km(totM) + ' km') + '</description>' +
           '<ExtendedData>' + ed + '</ExtendedData>' + styles.join('') + folders.join('') + '</Document></kml>\n';
         return { name: name, text: text, count: trips.length, dist: totM, deleted: dels.length };
       });

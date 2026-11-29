@@ -84,7 +84,7 @@
   // tiruan untuk uji di browser (tanpa ponsel): mengirim titik palsu dan memotong potongan sendiri
   function mockPlugin() {
     var L = {}, trips = [], deleted = [], csv = {}, seg = null, st = { session: false, state: 'idle', segId: null, dist: 0, max: 0, t0: 0, gps: true, permission: true };
-    var timer = null, lat = -4.95, lng = 105.2, tick = 0, phase = 'rec';
+    var timer = null, locTimer = null, lat = -4.95, lng = 105.2, tick = 0, phase = 'rec';
     function emit(n, o) { (L[n] || []).forEach(function (f) { try { f(o); } catch (e) {} }); }
     function closeSeg() {
       if (!seg) return;
@@ -123,7 +123,13 @@
         var i; for (i = 0; i < trips.length; i++) if (trips[i].id === o.id) { var g = trips.splice(i, 1)[0]; g.delAt = Date.now(); deleted.push(g); delete csv[o.id]; return Promise.resolve({ ok: true }); }
         return Promise.resolve({ ok: false });
       },
-      deviceInfo: function () { return Promise.resolve({ androidId: 'mock0123456789ab', model: 'Browser Uji', sdk: 0 }); },
+      deviceInfo: function () { return Promise.resolve({ androidId: 'mock0123456789ab', model: 'SM-A155F', sdk: 0 }); },
+      locateStart: function () {
+        var n = 0; clearInterval(locTimer);
+        locTimer = setInterval(function () { n++; emit('locfix', { t: Date.now(), lat: -4.95 + n * 0.00001, lng: 105.2, acc: Math.max(6, 60 - n * 6), v: 0 }); }, 500);
+        return Promise.resolve({ gps: true });
+      },
+      locateStop: function () { clearInterval(locTimer); return Promise.resolve(); },
       __seed: function (t, c) { trips.push(t); csv[t.id] = c; }
     };
   }
