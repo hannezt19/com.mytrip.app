@@ -18,14 +18,46 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <body>
 <div id="app">
   <div id="top">
-    <div class="tsp"></div>
+    <div class="tsp" id="topL" aria-hidden="true"></div>
     <div class="ttl" id="ttl">SPIDOMETER</div>
     <div class="tsp" id="topR" aria-hidden="true"></div>
+    <div class="hdate" id="hdrDate"></div>
   </div>
   <div id="main">
+   <div id="pager">
 
-    <!-- Home: spidometer -->
-    <section class="view on" id="v-home">
+    <!-- Kiri: Riwayat -->
+    <section class="page" id="v-riw">
+      <div id="monthView">
+        <div class="h2" style="margin-top:.5rem">30 HARI TERAKHIR</div>
+        <div id="monthList"></div>
+        <div class="h2">INFO</div>
+        <div class="card" id="info" style="margin-top:0"></div>
+        <div class="muted" style="margin:.75rem 0 0;text-align:center">My Trip · Versi 0.2.0</div>
+      </div>
+      <div id="dayView" style="display:none">
+        <div class="row" style="margin-top:.5rem">
+          <button class="btn sm" id="toMonth">‹ Daftar hari</button>
+          <button class="btn sm" id="toMap" style="margin-left:auto">Lihat di peta</button>
+        </div>
+        <div class="dayrow">
+          <button class="btn" id="dPrev" aria-label="Hari sebelumnya">‹</button>
+          <input type="date" id="dDate">
+          <button class="btn" id="dNext" aria-label="Hari berikutnya">›</button>
+        </div>
+        <div class="sum">
+          <div><small>TRIP</small><b id="rN">0</b></div>
+          <div><small>JARAK (KM)</small><b id="rKm">0</b></div>
+          <div><small>MAKS (KM/J)</small><b id="rMax">–</b></div>
+        </div>
+        <div id="tripList"></div>
+        <button class="recbtn start" id="btnKml" style="height:3.5rem;font-size:1rem">Ekspor KML hari ini</button>
+        <div class="muted" id="kmlNote" style="margin-top:.5rem"></div>
+      </div>
+    </section>
+
+    <!-- Tengah: Spidometer -->
+    <section class="page" id="v-home">
       <div class="gwrap">
         <svg viewBox="0 0 360 300" aria-hidden="true">
           <path id="gTrack" fill="none" style="stroke:var(--sf)" stroke-width="22" stroke-linecap="round"/>
@@ -46,42 +78,35 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
       <div class="card muted" id="daySum"></div>
     </section>
 
-    <!-- Lintasan: peta -->
-    <section class="view" id="v-map">
+    <!-- Kanan: Lintasan -->
+    <section class="page" id="v-map">
       <div id="map"></div>
-      <button class="mbtn" id="bPdf">PDF</button>
-      <button class="mbtn" id="bLoc" aria-label="Posisi saya"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
-      <button class="mbtn" id="bFit" aria-label="Lihat seluruh lintasan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <div id="chips"></div>
+      <div id="accPill"></div>
       <div id="mapChip"></div>
+      <div id="pbBar">
+        <div class="pbt" id="pbInfo">--:--:--</div>
+        <div class="pbr"><button class="btn pri" id="pbPlay" aria-label="Putar atau jeda">▶</button><input type="range" id="pbSl" min="0" max="1000" value="0" aria-label="Posisi putar"><button class="btn" id="pbX">Tutup</button></div>
+        <div class="pbr"><button class="btn sm" data-m="1">×1</button><button class="btn sm" data-m="10">×10</button><button class="btn sm" data-m="60">×60</button></div>
+      </div>
+      <div id="toolSheet">
+        <button class="btn pri" id="tPlay">▶ Putar ulang</button>
+        <button class="btn pri" id="tFit">⤢ Lihat semua</button>
+      </div>
+      <div id="mstack">
+        <button class="mbtn" id="bLoc" aria-label="Lokasi saya"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+        <button class="mbtn" id="bTool" aria-label="Alat peta"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Alat</span></button>
+        <button class="mbtn big" id="bPdf" aria-pressed="false">Peta</button>
+      </div>
     </section>
 
-    <!-- Riwayat -->
-    <section class="view" id="v-riw">
-      <div class="dayrow">
-        <button class="btn" id="dPrev" aria-label="Hari sebelumnya">‹</button>
-        <input type="date" id="dDate">
-        <button class="btn" id="dNext" aria-label="Hari berikutnya">›</button>
-      </div>
-      <div class="sum">
-        <div><small>POTONGAN</small><b id="rN">0</b></div>
-        <div><small>JARAK</small><b id="rKm">0</b></div>
-        <div><small>MAKS</small><b id="rMax">–</b></div>
-      </div>
-      <div id="tripList"></div>
-      <button class="recbtn start" id="btnKml" style="height:3.25rem;font-size:1rem">Ekspor KML hari ini</button>
-      <div class="muted" id="kmlNote" style="margin-top:.5rem"></div>
-
-      <div class="h2">INFO</div>
-      <div class="card" id="info" style="margin-top:0"></div>
-      <div class="muted" style="margin:.75rem 0 0;text-align:center">My Trip · Versi 0.1.1</div>
-    </section>
+   </div>
   </div>
-
-  <nav id="nav">
-    <button class="on" data-go="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zM10.59 15.41a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></svg>Home</button>
-    <button data-go="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l5-3 6 3 5-2v12l-5 2-6-3-5 3z"/><path d="M9 4v13M15 7v13"/></svg>Lintasan</button>
-    <button data-go="riw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</button>
-  </nav>
+  <div id="dots">
+    <button data-go="riw" aria-label="Riwayat"><i></i></button>
+    <button data-go="home" aria-label="Spidometer"><i></i></button>
+    <button data-go="map" aria-label="Lintasan"><i></i></button>
+  </div>
 </div>
 
 <div id="toast"></div>
@@ -91,14 +116,18 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <!-- Data diri: wajib diisi sebelum aplikasi bisa dipakai -->
 <div id="gate">
   <h1>MY TRIP</h1>
-  <div class="muted">Isi data diri sebelum memakai aplikasi. Nama dan NIP dicantumkan pada setiap berkas yang dikirim, supaya tidak tertukar dengan pengguna lain.</div>
-  <label for="gNama">NAMA</label>
-  <input id="gNama" type="text" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Nama lengkap">
-  <label for="gNip">NIP</label>
-  <input id="gNip" type="text" inputmode="numeric" autocomplete="off" maxlength="25" placeholder="Hanya angka">
+  <div class="muted">Isi data diri sebelum memakai aplikasi. Data ini dicantumkan pada setiap berkas yang dikirim, supaya tidak tertukar dengan pengguna lain.</div>
+  <label for="gDepan">NAMA DEPAN</label>
+  <input id="gDepan" type="text" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="Nama panggilan, mis. Santoso">
+  <label for="gBelakang">NAMA BELAKANG (BOLEH KOSONG)</label>
+  <input id="gBelakang" type="text" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="Nama belakang">
+  <label for="gNip">NIP (4 ATAU 6 ANGKA)</label>
+  <input id="gNip" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Hanya angka">
+  <label>SERI PONSEL (OTOMATIS)</label>
+  <div id="gModel" class="rofield">–</div>
   <div class="err" id="gErr"></div>
   <button class="recbtn start" id="gOk" disabled>Simpan dan masuk</button>
-  <div class="muted" style="margin-top:1rem">Aplikasi juga mencatat ID perangkat dan tipe ponsel ke dalam berkas. Data ini tidak bisa diubah setelah disimpan.</div>
+  <div class="muted" style="margin-top:1rem">Aplikasi juga mencatat ID perangkat. Data tidak bisa diubah setelah disimpan.</div>
 </div>
 
 <script src="vendor/capacitor-core.js"></script>
