@@ -1,1 +1,116 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0D1215">
+<title>My Trip</title>
+<script>
+(function(){var box=null;function show(m){try{if(!box){box=document.createElement('pre');box.id='dbg';box.style.cssText='position:fixed;left:0;right:0;bottom:0;max-height:55%;overflow:auto;margin:0;padding:10px;z-index:99999;background:#400;color:#fff;font:12px/1.35 monospace;white-space:pre-wrap';(document.body||document.documentElement).appendChild(box);}box.textContent+=m+'\n';}catch(e){}}
+window.__dbg=show;
+window.addEventListener('error',function(e){show('ERR '+(e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
+window.addEventListener('unhandledrejection',function(e){show('REJ '+(e.reason&&e.reason.message||e.reason));});
+setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai. MT='+(typeof window.MT)+' Capacitor='+(typeof window.Capacitor)+' L='+(typeof window.L));}},3000);})();
+</script>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div class="tsp"></div>
+    <div class="ttl" id="ttl">SPIDOMETER</div>
+    <div class="tsp" id="topR" aria-hidden="true"></div>
+  </div>
+  <div id="main">
 
+    <!-- Home: spidometer -->
+    <section class="view on" id="v-home">
+      <div class="gwrap">
+        <svg viewBox="0 0 360 300" aria-hidden="true">
+          <path id="gTrack" fill="none" style="stroke:var(--sf)" stroke-width="22" stroke-linecap="round"/>
+          <path id="gVal" fill="none" stroke="#3FD07A" stroke-width="22" stroke-linecap="round"/>
+        </svg>
+        <div class="gnum"><b id="gNum">0</b><span>KM/JAM</span></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>MAKS</small><b id="sMax">–</b><i>km/j</i></div>
+        <div class="stat"><small>RATA-RATA</small><b id="sAvg">–</b><i>km/j</i></div>
+        <div class="stat"><small>JARAK</small><b id="sKm">–</b><i>km</i></div>
+      </div>
+      <div class="legend"><div></div><div></div><div></div></div>
+      <div class="legl"><span>0</span><span>60</span><span>90</span><span>120+</span></div>
+      <button class="recbtn start" id="btnRec">Mulai merekam</button>
+      <div class="stline" id="stLine"></div>
+      <div id="warnBox"></div>
+      <div class="card muted" id="daySum"></div>
+    </section>
+
+    <!-- Lintasan: peta -->
+    <section class="view" id="v-map">
+      <div id="map"></div>
+      <button class="mbtn" id="bPdf">PDF</button>
+      <button class="mbtn" id="bLoc" aria-label="Posisi saya"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+      <button class="mbtn" id="bFit" aria-label="Lihat seluruh lintasan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <div id="mapChip"></div>
+    </section>
+
+    <!-- Riwayat -->
+    <section class="view" id="v-riw">
+      <div class="dayrow">
+        <button class="btn" id="dPrev" aria-label="Hari sebelumnya">‹</button>
+        <input type="date" id="dDate">
+        <button class="btn" id="dNext" aria-label="Hari berikutnya">›</button>
+      </div>
+      <div class="sum">
+        <div><small>POTONGAN</small><b id="rN">0</b></div>
+        <div><small>JARAK</small><b id="rKm">0</b></div>
+        <div><small>MAKS</small><b id="rMax">–</b></div>
+      </div>
+      <div id="tripList"></div>
+      <button class="recbtn start" id="btnKml" style="height:3.25rem;font-size:1rem">Ekspor KML hari ini</button>
+      <div class="muted" id="kmlNote" style="margin-top:.5rem"></div>
+
+      <div class="h2">INFO</div>
+      <div class="card" id="info" style="margin-top:0"></div>
+      <div class="muted" style="margin:.75rem 0 0;text-align:center">My Trip · Versi 0.1.1</div>
+    </section>
+  </div>
+
+  <nav id="nav">
+    <button class="on" data-go="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zM10.59 15.41a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></svg>Home</button>
+    <button data-go="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l5-3 6 3 5-2v12l-5 2-6-3-5 3z"/><path d="M9 4v13M15 7v13"/></svg>Lintasan</button>
+    <button data-go="riw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</button>
+  </nav>
+</div>
+
+<div id="toast"></div>
+<div id="busy"><div><b id="busyT">Memproses…</b><div class="bar"><i id="busyBar"></i></div><div class="muted" id="busyM"></div></div></div>
+<input type="file" id="pdfIn" accept="application/pdf,.pdf" style="display:none">
+
+<!-- Data diri: wajib diisi sebelum aplikasi bisa dipakai -->
+<div id="gate">
+  <h1>MY TRIP</h1>
+  <div class="muted">Isi data diri sebelum memakai aplikasi. Nama dan NIP dicantumkan pada setiap berkas yang dikirim, supaya tidak tertukar dengan pengguna lain.</div>
+  <label for="gNama">NAMA</label>
+  <input id="gNama" type="text" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Nama lengkap">
+  <label for="gNip">NIP</label>
+  <input id="gNip" type="text" inputmode="numeric" autocomplete="off" maxlength="25" placeholder="Hanya angka">
+  <div class="err" id="gErr"></div>
+  <button class="recbtn start" id="gOk" disabled>Simpan dan masuk</button>
+  <div class="muted" style="margin-top:1rem">Aplikasi juga mencatat ID perangkat dan tipe ponsel ke dalam berkas. Data ini tidak bisa diubah setelah disimpan.</div>
+</div>
+
+<script src="vendor/capacitor-core.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="js/core.js"></script>
+<script src="js/profil.js"></script>
+<script src="js/tiles.js"></script>
+<script src="js/pdfmap.js"></script>
+<script src="js/kml.js"></script>
+<script src="js/spido.js"></script>
+<script src="js/lintasan.js"></script>
+<script src="js/riwayat.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
