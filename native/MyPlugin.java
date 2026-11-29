@@ -3,7 +3,12 @@ package com.mytrip.app;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Looper;
 import android.provider.Settings;
 
 import androidx.core.content.ContextCompat;
@@ -62,6 +67,76 @@ public class MyPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         TripService.listener = null;
+        stopLocate();
+    }
+
+    // ---- Lokasi saya (tanpa merekam trip): GPS menyala sementara, hasil dikirim lewat event "locfix" ----
+    private LocationManager locMgr;
+    private LocationListener locL;
+
+    private void stopLocate() {
+        try {
+            if (locMgr != null && locL != null) locMgr.removeUpdates(locL);
+        } catch (Exception ignored) {
+        }
+        locL = null;
+        locMgr = null;
+    }
+
+    @PluginMethod
+    public void locateStart(PluginCall call) {
+        if (!hasLocation()) {
+            call.reject("Izin lokasi belum diberikan");
+            return;
+        }
+        stopLocate();
+        boolean gps = false;
+        try {
+            locMgr = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
+            locL = new LocationListener() {
+                @Override
+                public void onLocationChanged(Location l) {
+                    JSObject o = new JSObject();
+                    o.put("t", l.getTime());
+                    o.put("lat", l.getLatitude());
+                    o.put("lng", l.getLongitude());
+                    o.put("acc", l.hasAccuracy() ? l.getAccuracy() : 999);
+                    o.put("v", l.hasSpeed() ? l.getSpeed() : 0);
+                    notifyListeners("locfix", o);
+                }
+
+                @Override
+                public void onProviderEnabled(String provider) {
+                }
+
+                @Override
+                public void onProviderDisabled(String provider) {
+                }
+
+                @Override
+                public void onStatusChanged(String provider, int status, Bundle extras) {
+                }
+            };
+            gps = locMgr.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            if (gps) {
+                locMgr.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locL, Looper.getMainLooper());
+            }
+        } catch (SecurityException e) {
+            call.reject("Izin lokasi belum diberikan");
+            return;
+        } catch (Exception e) {
+            call.reject("Gagal membaca lokasi: " + e.getMessage());
+            return;
+        }
+        JSObject r = new JSObject();
+        r.put("gps", gps);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void locateStop(PluginCall call) {
+        stopLocate();
+        call.resolve();
     }
 
     private boolean hasLocation() {
@@ -191,7 +266,7 @@ public class MyPlugin extends Plugin {
         } catch (Exception ignored) {
         }
         r.put("androidId", aid == null ? "" : aid);
-        r.put("model", (Build.MANUFACTURER == null ? "" : Build.MANUFACTURER) + " " + (Build.MODEL == null ? "" : Build.MODEL));
+        r.put("model", Build.MODEL == null ? "" : Build.MODEL);
         r.put("sdk", Build.VERSION.SDK_INT);
         call.resolve(r);
     }
