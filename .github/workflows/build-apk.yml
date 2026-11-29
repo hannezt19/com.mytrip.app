@@ -138,8 +138,24 @@ jobs:
           EOF2
           cp $RES/mipmap-anydpi-v26/ic_launcher.xml $RES/mipmap-anydpi-v26/ic_launcher_round.xml
 
+      - name: Versi minimum Android 10 (API 29)
+        run: |
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 29/' android/variables.gradle
+          grep -n "minSdkVersion" android/variables.gradle
+          grep -q "minSdkVersion = 29" android/variables.gradle
+
       - name: Sync web assets
         run: npx cap sync android
+
+      - name: Periksa halaman aplikasi ikut terkemas
+        run: |
+          PUB=android/app/src/main/assets/public
+          ls -la "$PUB" "$PUB/js" "$PUB/vendor" || true
+          test -s "$PUB/index.html" || (echo "GAGAL: index.html tidak ada di dalam aplikasi" && exit 1)
+          for f in js/core.js js/app.js vendor/capacitor-core.js vendor/leaflet.js style.css; do
+            test -s "$PUB/$f" || (echo "GAGAL: $f kosong atau tidak ada" && exit 1)
+          done
+          echo "Isi aplikasi lengkap."
 
       - name: Sinkronkan nomor versi dari index.html
         run: |
@@ -229,4 +245,3 @@ jobs:
         with:
           name: my-trip-apk
           path: android/app/build/outputs/apk/release/app-release.apk
-          
