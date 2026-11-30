@@ -1,17 +1,22 @@
 package com.mytrip.app;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 
+import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -19,12 +24,14 @@ import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -255,6 +262,44 @@ public class MyPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("ok", ok);
         call.resolve(r);
+    }
+
+    // ---- Kamera: buka aplikasi kamera langsung (bukan pemilih berkas), foto ditulis ke cache aplikasi ----
+    private String pendingPhoto = null;
+
+    @PluginMethod
+    public void takePhoto(PluginCall call) {
+        try {
+            File dir = new File(getContext().getCacheDir(), "MyTrip");
+            if (!dir.exists()) dir.mkdirs();
+            File f = new File(dir, "cam-" + System.currentTimeMillis() + ".jpg");
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+            Intent it = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            it.putExtra(MediaStore.EXTRA_OUTPUT, uri);
+            it.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            pendingPhoto = "MyTrip/" + f.getName();
+            startActivityForResult(call, it, "photoResult");
+        } catch (Exception e) {
+            call.reject("Kamera tidak bisa dibuka: " + e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void photoResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        String p = pendingPhoto;
+        pendingPhoto = null;
+        if (result != null && result.getResultCode() == Activity.RESULT_OK && p != null) {
+            File f = new File(getContext().getCacheDir(), p);
+            if (f.exists() && f.length() > 0) {
+                JSObject r = new JSObject();
+                r.put("path", p);
+                r.put("size", f.length());
+                call.resolve(r);
+                return;
+            }
+        }
+        call.reject("Foto dibatalkan");
     }
 
     /** Isi berkas KML yang dibuka dari luar aplikasi (sekali baca). */
