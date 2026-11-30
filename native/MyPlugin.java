@@ -7,11 +7,14 @@ import android.content.Intent;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 
 import androidx.activity.result.ActivityResult;
@@ -32,6 +35,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -300,6 +305,74 @@ public class MyPlugin extends Plugin {
             }
         }
         call.reject("Foto dibatalkan");
+    }
+
+    // ---- Pilih PDF peta: pemilih berkas bawaan Android, dibuka di folder Download ----
+    @PluginMethod
+    public void pickPdf(PluginCall call) {
+        try {
+            Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            it.addCategory(Intent.CATEGORY_OPENABLE);
+            it.setType("application/pdf");
+            try {
+                it.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"));
+            } catch (Throwable ignored) {
+            }
+            startActivityForResult(call, it, "pdfResult");
+        } catch (Exception e) {
+            call.reject("Pemilih berkas tidak bisa dibuka: " + e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void pdfResult(final PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            call.reject("Dibatalkan");
+            return;
+        }
+        final Uri u = result.getData().getData();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                InputStream in = null;
+                FileOutputStream out = null;
+                try {
+                    String name = "peta.pdf";
+                    Cursor c = null;
+                    try {
+                        c = getContext().getContentResolver().query(u, null, null, null, null);
+                        if (c != null && c.moveToFirst()) {
+                            int ix = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                            if (ix >= 0 && c.getString(ix) != null) name = c.getString(ix);
+                        }
+                    } finally {
+                        if (c != null) c.close();
+                    }
+                    File dir = new File(getContext().getCacheDir(), "MyTrip");
+                    if (!dir.exists()) dir.mkdirs();
+                    File f = new File(dir, "pick.pdf");
+                    in = getContext().getContentResolver().openInputStream(u);
+                    if (in == null) { call.reject("Berkas tidak bisa dibaca"); return; }
+                    out = new FileOutputStream(f);
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    out.flush();
+                    JSObject r = new JSObject();
+                    r.put("path", "MyTrip/pick.pdf");
+                    r.put("name", name);
+                    r.put("size", f.length());
+                    call.resolve(r);
+                } catch (Exception e) {
+                    call.reject("Berkas gagal dibaca: " + e.getMessage());
+                } finally {
+                    try { if (in != null) in.close(); } catch (Exception ignored) { }
+                    try { if (out != null) out.close(); } catch (Exception ignored) { }
+                }
+            }
+        }).start();
     }
 
     /** Isi berkas KML yang dibuka dari luar aplikasi (sekali baca). */
