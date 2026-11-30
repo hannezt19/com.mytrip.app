@@ -176,6 +176,21 @@ jobs:
           grep -q 'FOREGROUND_SERVICE_LOCATION' "$MANIFEST"
           grep -q 'ACCESS_FINE_LOCATION' "$MANIFEST"
 
+      - name: Pastikan FileProvider (kamera dan bagikan) mengenali folder cache
+        run: |
+          mkdir -p android/app/src/main/res/xml
+          cat > android/app/src/main/res/xml/file_paths.xml << 'EOF2'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+              <external-path name="my_images" path="." />
+              <cache-path name="my_cache_images" path="." />
+              <files-path name="my_files" path="." />
+          </paths>
+          EOF2
+          grep -q "cache-path" android/app/src/main/res/xml/file_paths.xml
+          grep -n "fileprovider" android/app/src/main/AndroidManifest.xml
+          grep -q "fileprovider" android/app/src/main/AndroidManifest.xml
+
       - name: Izinkan aplikasi membuka berkas KML (dari WhatsApp, email, Bagikan)
         run: |
           python3 - << 'EOF2'
