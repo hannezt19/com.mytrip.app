@@ -176,6 +176,44 @@ jobs:
           grep -q 'FOREGROUND_SERVICE_LOCATION' "$MANIFEST"
           grep -q 'ACCESS_FINE_LOCATION' "$MANIFEST"
 
+      - name: Izinkan aplikasi membuka berkas KML (dari WhatsApp, email, Bagikan)
+        run: |
+          python3 - << 'EOF2'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          flt = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="content" />
+                      <data android:scheme="file" />
+                      <data android:mimeType="application/vnd.google-earth.kml+xml" />
+                  </intent-filter>
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <data android:scheme="content" />
+                      <data android:scheme="file" />
+                      <data android:mimeType="application/octet-stream" />
+                      <data android:mimeType="text/xml" />
+                      <data android:mimeType="application/xml" />
+                  </intent-filter>
+                  <intent-filter>
+                      <action android:name="android.intent.action.SEND" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <data android:mimeType="application/vnd.google-earth.kml+xml" />
+                      <data android:mimeType="application/octet-stream" />
+                      <data android:mimeType="text/xml" />
+                  </intent-filter>
+          '''
+          i = s.index("</activity>")
+          s = s[:i] + flt + "        " + s[i:]
+          open(p, "w", encoding="utf-8").write(s)
+          EOF2
+          grep -c "vnd.google-earth.kml" android/app/src/main/AndroidManifest.xml
+          grep -q "vnd.google-earth.kml" android/app/src/main/AndroidManifest.xml
+
       - name: Perbaiki konflik versi Kotlin
         run: |
           cat >> android/build.gradle << 'EOF2'
