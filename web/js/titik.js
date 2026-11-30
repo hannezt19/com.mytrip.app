@@ -118,7 +118,16 @@
     }).then(function (best) {
       if (!best) { fixStop(); camBusy = false; MT.lintasan.pill('GPS belum dapat sinyal. Coba di tempat terbuka.', 4500); return; }
       MT.lintasan.pill('Akurasi ±' + Math.round(best.acc) + ' m', 3000);
-      function go() { camPending = true; camBusy = false; $('camIn').value = ''; $('camIn').click(); clearTimeout(camTimer); camTimer = setTimeout(camCancel, 180000); }
+      function go() {
+        camPending = true; camBusy = false; clearTimeout(camTimer); camTimer = setTimeout(camCancel, 180000);
+        if (MT.native && fsPlugin()) { // kamera langsung dari sisi native
+          MT.P.takePhoto().then(function (r) { return photoFromPath(r.path); }).catch(function (e) {
+            var msg = e && e.message || String(e);
+            camCancel();
+            if (!/batal|cancel/i.test(msg)) MT.toast('Kamera gagal: ' + msg, 5000);
+          });
+        } else { $('camIn').value = ''; $('camIn').click(); } // browser (uji)
+      }
       if (best.acc > 50) MT.confirm('GPS lemah', 'Akurasi sekitar ±' + Math.round(best.acc) + ' m, lokasi titik kurang tepat.\n\nTetap lanjut memotret?', 'Lanjut', go, false, camCancel);
       else go();
     }).catch(function (e) { fixStop(); camBusy = false; MT.toast(e && e.message || 'Gagal membuka kamera', 4000); });
@@ -134,6 +143,13 @@
   function b64(blob) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.readAsDataURL(blob); }); }
   function fsPlugin() { var P = window.Capacitor && window.Capacitor.Plugins; return MT.native && P && P.Filesystem && P.Share ? P : null; }
 
+  function photoFromPath(path) {
+    var P = fsPlugin();
+    return P.Filesystem.readFile({ path: path, directory: 'CACHE' }).then(function (r) {
+      P.Filesystem.deleteFile({ path: path, directory: 'CACHE' }).catch(function () {});
+      return fetch('data:image/jpeg;base64,' + r.data).then(function (x) { return x.blob(); });
+    }).then(function (blob) { onPhoto(blob); });
+  }
   function onPhoto(file) {
     camPending = false; clearTimeout(camTimer);
     var best = fixer && fixer.best; fixStop(); camBusy = false;
@@ -320,7 +336,7 @@
     $('camIn').onchange = function () { onPhoto(this.files && this.files[0]); };
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) return;
-      if (camPending) setTimeout(function () { if (camPending) camCancel(); }, 3500);
+      if (camPending && !MT.native) setTimeout(function () { if (camPending) camCancel(); }, 3500);
       window.mtCheckFile();
     });
     $('mkScope').onclick = function (e) { var s = e.target.getAttribute('data-s'); if (s) setScope(s); };

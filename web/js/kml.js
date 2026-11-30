@@ -57,7 +57,7 @@
           ['nama_depan', pf.depan], ['nama_belakang', pf.belakang], ['nip', pf.nip], ['id_perangkat', pf.androidId], ['seri_ponsel', pf.model],
           ['tanggal', key], ['hari', MT.HARI[keyDate(key).getDay()]], ['diekspor', new Date().toISOString()],
           ['jumlah_trip', trips.length], ['jumlah_titik', marks.length], ['titik_dihapus', mdel], ['total_km', (totM / 1000).toFixed(3)],
-          ['trip_dihapus', dels.length], ['ringkasan_dihapus', delTxt], ['aplikasi', 'My Trip 0.3.0']
+          ['trip_dihapus', dels.length], ['ringkasan_dihapus', delTxt], ['aplikasi', 'My Trip 0.3.1']
         ].map(function (x) { return '<Data name="' + x[0] + '"><value>' + xml(x[1]) + '</value></Data>'; }).join('');
         var text = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
           '<name>' + xml(name.replace(/\.kml$/, '')) + '</name>' +
