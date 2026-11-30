@@ -132,14 +132,32 @@
       else go();
     }).catch(function (e) { fixStop(); camBusy = false; MT.toast(e && e.message || 'Gagal membuka kamera', 4000); });
   }
+  // watermark kiri bawah: "mytrip v<versi> | NIP <nip>" dengan font khas yang dikemas di aplikasi
+  function watermark(cv) {
+    var ctx = cv.getContext('2d'), longSide = Math.max(cv.width, cv.height), fs = Math.max(18, Math.round(longSide * 0.03)), pad = Math.round(fs * 0.6);
+    var nip = (MT.profile && MT.profile.nip) || '', text = 'mytrip v' + MT.version + (nip ? ' | NIP ' + nip : '');
+    ctx.save();
+    ctx.font = '700 ' + fs + 'px MTWM, "Courier New", monospace'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fs * 0.2);
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = 'rgba(255,255,255,.93)';
+    ctx.strokeText(text, pad, cv.height - pad); ctx.fillText(text, pad, cv.height - pad);
+    ctx.restore();
+  }
+  function wmReady() {
+    try { if (document.fonts && document.fonts.load) return document.fonts.load('700 40px MTWM', 'mytrip v0123456789 NIP|').catch(function () {}); } catch (e) {}
+    return Promise.resolve();
+  }
+  // foto diperkecil (sisi terpanjang 1280 px, JPEG 70%) supaya cepat diproses dan dikirim
   function shrink(file) {
-    return createImageBitmap(file).then(function (bm) {
-      var s = Math.min(1, 1600 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas');
+    return Promise.all([createImageBitmap(file), wmReady()]).then(function (r) {
+      var bm = r[0], s = Math.min(1, 1280 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas');
       cv.width = Math.max(1, Math.round(bm.width * s)); cv.height = Math.max(1, Math.round(bm.height * s));
       cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); bm.close();
-      return new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('Foto gagal diproses')); }, 'image/jpeg', 0.85); });
+      watermark(cv);
+      return new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('Foto gagal diproses')); }, 'image/jpeg', 0.7); });
     });
   }
+  MT.__shrink = shrink; // dipakai pengujian
   function b64(blob) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.readAsDataURL(blob); }); }
   function fsPlugin() { var P = window.Capacitor && window.Capacitor.Plugins; return MT.native && P && P.Filesystem && P.Share ? P : null; }
 

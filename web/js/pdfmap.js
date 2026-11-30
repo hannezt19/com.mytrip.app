@@ -28,6 +28,24 @@
       document.head.appendChild(s);
     });
   }
+  function pfx(m) { return m && m.gen ? m.gen + '|' : ''; }
+  // hapus semua kunci tile yang bukan milik generasi `keep` ('' = lama tanpa awalan, null = hapus semua)
+  function sweepKeys(keep) {
+    return db().then(function (d) { return new Promise(function (res) {
+      var tx = d.transaction(ST, 'readwrite'), os = tx.objectStore(ST), rq = os.openCursor();
+      rq.onsuccess = function () {
+        var c = rq.result; if (!c) return;
+        var k = String(c.key);
+        if (k !== 'meta') {
+          var mine = keep === null ? false : (keep ? k.indexOf(keep + '|') === 0 : k.indexOf('t|') === 0);
+          if (!mine) c.delete();
+        }
+        c.continue();
+      };
+      tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
+    }); });
+  }
+
   function levelsFor(W, H) {
     var out = [], lv = 0;
     for (;;) {
@@ -167,8 +185,9 @@
   }
 
   // ---------- impor ----------
-  function importPdf(file, onProg) {
-    var prog = onProg || function () {};
+  function importPdf(file, onProg, opt) {
+    opt = opt || {};
+    var prog = onProg || function () {}, thr = opt.replace ? 0.8 : 1, gen = 'g' + Date.now().toString(36), old = cur, committed = false;
     return file.arrayBuffer().then(function (buf) {
       return readGeo(buf).then(function (geos) {
         if (!geos.length) throw new Error('PDF ini tidak memuat koordinat (bukan GeoPDF). Ekspor dari ArcGIS dengan opsi "Sertakan informasi geospasial".');
@@ -189,7 +208,8 @@
               var af = geoAffine(g, s);
               if (!af) throw new Error('Koordinat di PDF tidak bisa dipakai (peta tidak menghadap utara atau sistem koordinat tidak dikenal)');
               var levels = levelsFor(W, H), jobs = [], total = 0;
-              levels.forEach(function (l, lv) { for (var ty = 0; ty < l.rows; ty++) for (var tx = 0; tx < l.cols; tx++) { jobs.push([lv, tx, ty]); total++; } });
+              // tingkat kasar dulu (jadi latar), baru yang halus
+              for (var lv0 = levels.length - 1; lv0 >= 0; lv0--) { var l0 = levels[lv0]; for (var ty0 = 0; ty0 < l0.rows; ty0++) for (var tx0 = 0; tx0 < l0.cols; tx0++) { jobs.push([lv0, tx0, ty0]); total++; } }
               var cv = document.createElement('canvas'), ctx = cv.getContext('2d'), bytes = 0, done = 0, lastBlob = null;
               function next(k) {
                 if (k >= jobs.length) return Promise.resolve();
@@ -205,21 +225,33 @@
                 }).then(function (blob) {
                   bytes += blob.size;
                   if (lv === levels.length - 1) lastBlob = blob;
-                  return put('t|' + lv + '|' + tx + '|' + ty, blob);
-                }).then(function () { done++; prog(done / total * 0.95); return new Promise(function (r) { setTimeout(r, 0); }); }).then(function () { return next(k + 1); });
+                  return put(gen + '|t|' + lv + '|' + tx + '|' + ty, blob);
+                }).then(function () {
+                  done++; prog(done / total * 0.95);
+                  var p = k === 0 ? inkGrid(lastBlob).then(function (G) { var mask = cropMask(G); mk = mask ? { mask: mask, w: G.gw, h: G.gh } : null; }) : Promise.resolve();
+                  p = p.then(function () { if (!committed && done / total >= thr && done < total) return commit(true); });
+                  return p.then(function () { return new Promise(function (r) { setTimeout(r, opt.replace ? 25 : 0); }); });
+                }).then(function () { return next(k + 1); });
               }
-              return clearAll().then(function () { return next(0); }).then(function () {
-                return inkGrid(lastBlob).then(function (G) {
-                  var mask = cropMask(G);
-                  var meta = { name: file.name || 'peta.pdf', W: W, H: H, levels: levels, aff: af, bytes: bytes, at: Date.now(), crop: mask ? { mask: mask, w: G.gw, h: G.gh } : null };
-                  return put('meta', meta).then(function () { prog(1); cur = meta; return meta; });
-                });
+              var mk = null;
+              function metaNow(partial) { return { name: file.name || 'peta.pdf', gen: gen, W: W, H: H, levels: levels, aff: af, bytes: bytes, at: Date.now(), partial: !!partial, crop: mk }; }
+              // pindah ke peta baru (cache lama dihapus setelah peta baru siap)
+              function commit(partial) {
+                var meta = metaNow(partial);
+                return put('meta', meta).then(function () { committed = true; cur = meta; return sweepKeys(gen); }).then(function () { if (opt.onCommit) opt.onCommit(meta); });
+              }
+              // tile kasar (satu keping) dibuat dulu, dari situ batas isi peta dihitung
+              return next(0).then(function () {
+                return commit(false).then(function () { prog(1); return cur; });
               });
             });
           }).then(function (m) { return m; });
         });
       });
-    }).catch(function (e) { return clearAll().then(function () { cur = null; throw e; }); });
+    }).catch(function (e) {
+      // gagal: peta lama (kalau sudah pindah ke yang baru, yang baru) tetap utuh, sisa tile generasi ini dibuang
+      return sweepKeys(committed ? gen : (old ? (old.gen || '') : null)).then(function () { throw e; });
+    });
   }
 
   // ---------- lapisan canvas ----------
@@ -265,7 +297,7 @@
         var me = this;
         if (this._pend[key]) return;
         this._pend[key] = 1;
-        get('t|' + key).then(function (blob) {
+        get(pfx(me.meta) + 't|' + key).then(function (blob) {
           if (!blob || !me._canvas) { delete me._pend[key]; return null; }
           return createImageBitmap(blob);
         }).then(function (bm) {
@@ -337,7 +369,8 @@
     ready: get('meta').then(function (m) { cur = m; return m; }).catch(function () { cur = null; return null; }),
     has: function () { return !!cur; },
     info: function () { return cur; },
-    import: importPdf,
+    import: function (f, onProg) { return importPdf(f, onProg, { replace: false }); },
+    replace: function (f, onProg, onCommit) { return importPdf(f, onProg, { replace: true, onCommit: onCommit }); },
     remove: function () { cur = null; return clearAll(); },
     layer: function () { return cur ? new (layerClass())(cur) : null; },
     bounds: function () { return cur ? bounds(cur) : null; }

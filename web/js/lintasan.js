@@ -200,7 +200,7 @@
   // ---------- peta PDF ----------
   function showPdf(on) {
     if (!map) return;
-    if (on && !MT.pdf.has()) { MT.toast('Belum ada peta PDF. Impor lewat Riwayat (tekan lama di kanan judul).', 4500); return; }
+    if (on && !MT.pdf.has()) { MT.toast('Belum ada peta PDF. Pasang lewat Riwayat (tekan lama judul RIWAYAT).', 4500); return; }
     if (pdfLayer) { map.removeLayer(pdfLayer); pdfLayer = null; }
     pdfOn = on && MT.pdf.has();
     if (pdfOn) pdfLayer = MT.pdf.layer().addTo(map);
@@ -220,6 +220,19 @@
     var l = selId ? trips.filter(function (t) { return String(t.id) === String(selId); }) : trips;
     return l.filter(function (t) { return pts[t.id] && pts[t.id].length > 1; });
   }
+  // kamera mengikuti segitiga dengan lembut (mengejar sedikit demi sedikit tiap frame, bukan loncat)
+  function pbFollow(ll, snap) {
+    if (!map.latLngToContainerPoint || !map.getSize || !map.panBy) return;
+    var sz = map.getSize(), cp = map.latLngToContainerPoint(ll), dx = cp.x - sz.x / 2, dy = cp.y - sz.y / 2;
+    if (!isFinite(dx) || !isFinite(dy)) return;
+    var far = Math.hypot(dx, dy) > Math.min(sz.x, sz.y) * 1.0;
+    if (snap || far) {
+      if (snap && Math.abs(dx) < sz.x * 0.3 && Math.abs(dy) < sz.y * 0.3) return;
+      map.panBy([dx, dy], { animate: false }); return;
+    }
+    var mx = dx * 0.14, my = dy * 0.14;
+    if (Math.abs(mx) + Math.abs(my) >= 0.4) map.panBy([mx, my], { animate: false });
+  }
   function pbRender(full) {
     var s = pb, pos = Math.min(s.pos, s.total), i = 0, cum = 0;
     while (i < s.seq.length - 1 && pos > cum + s.dur[i]) { cum += s.dur[i]; i++; }
@@ -229,13 +242,16 @@
     var ll = [a.lat + (b.lat - a.lat) * k, a.lng + (b.lng - a.lng) * k];
     if (distM([a.lat, a.lng], [b.lat, b.lng]) >= 1) s.deg = calcBearing([a.lat, a.lng], [b.lat, b.lng]);
     if (!s.mk) s.mk = L.marker(ll, { icon: triIcon(s.deg), interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(map);
-    else { s.mk.setLatLng(ll); s.mk.setIcon(triIcon(s.deg)); }
+    else {
+      s.mk.setLatLng(ll);
+      if (s.iconDeg == null || Math.abs(((s.deg - s.iconDeg + 540) % 360) - 180) >= 4) { s.iconDeg = s.deg; s.mk.setIcon(triIcon(s.deg)); }
+    }
     if (full || !s.lastTrail || Date.now() - s.lastTrail > 120) {
       s.lastTrail = Date.now();
       var tr = p.slice(0, lo + 1).map(function (q) { return [q.lat, q.lng]; }); tr.push(ll);
       if (!s.trail) s.trail = L.polyline(tr, { color: '#00D4FF', weight: 8, opacity: .95, interactive: false }).addTo(map); else s.trail.setLatLngs(tr);
     }
-    if (map.getBounds && map.getBounds().contains && !map.getBounds().contains(ll)) map.panTo(ll, { animate: false });
+    pbFollow(ll, full);
     $('pbInfo').textContent = MT.hms(tt) + ' · ' + Math.round((a.v + (b.v - a.v) * k) * 3.6) + ' km/j · Trip ' + (i + 1) + '/' + s.seq.length;
     if (!s.drag) $('pbSl').value = s.total ? Math.round(pos / s.total * 1000) : 0;
   }
@@ -291,9 +307,11 @@
       if ($('toolSheet').classList.contains('on')) { closeTools(); return true; }
       return false;
     },
-    pdfChanged: function () {
+    pdfChanged: function (keep) {
       if (!map) return;
+      var was = pdfOn;
       showPdf(false);
+      if (keep) { if (was && MT.pdf.has()) showPdf(true); return; } // ganti di latar: pertahankan nyala/mati dan posisi peta
       if (MT.pdf.has()) { showPdf(true); var b = MT.pdf.bounds(); if (b) map.fitBounds(b); }
     },
     reload: function () { if (map) loadDay(); }

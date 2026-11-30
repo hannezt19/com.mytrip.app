@@ -70,12 +70,69 @@
     reset: function () { setView('month'); }
   };
 
+  // ---------- ganti peta PDF (tekan lama judul RIWAYAT) ----------
+  // pemilih berkas bawaan Android (dibuka di folder Download); cadangan: kolom berkas biasa
+  function chooseFile() {
+    var P = window.Capacitor && window.Capacitor.Plugins, fsP = MT.native && P && P.Filesystem;
+    if (MT.native && !MT.isMock && MT.P.pickPdf && fsP) {
+      return MT.P.pickPdf().then(function (r) {
+        var C = window.Capacitor;
+        return fsP.getUri({ path: r.path, directory: 'CACHE' }).then(function (u) {
+          return fetch(C.convertFileSrc(u.uri)).then(function (x) { if (!x.ok) throw new Error('baca'); return x.blob(); });
+        }).catch(function () {
+          return fsP.readFile({ path: r.path, directory: 'CACHE' }).then(function (d) { return fetch('data:application/pdf;base64,' + d.data).then(function (x) { return x.blob(); }); });
+        }).then(function (blob) {
+          fsP.deleteFile({ path: r.path, directory: 'CACHE' }).catch(function () {});
+          return new File([blob], r.name || 'peta.pdf', { type: 'application/pdf' });
+        });
+      }).catch(function (e) {
+        var msg = e && e.message || String(e);
+        if (/batal|cancel/i.test(msg)) return null;
+        throw e;
+      });
+    }
+    return new Promise(function (res) {
+      var inp = $('pdfIn');
+      inp.onchange = function () { res(inp.files && inp.files[0] || null); };
+      inp.value = ''; inp.click();
+    });
+  }
+
+  function chip(t) { var c = $('pdfProg'); if (!c) return; if (t) { c.textContent = t; c.style.display = 'block'; } else c.style.display = 'none'; }
+
+  function doImport(f, replace) {
+    MT.pdfBusy = true;
+    if (!replace) {
+      MT.busy(true, 'Memasang peta PDF', 'Jangan tutup aplikasi. Ini bisa beberapa menit.', 0);
+      MT.pdf.import(f, function (p) { MT.busy(true, 'Memasang peta PDF', Math.round(p * 100) + '%', p); }).then(function () {
+        MT.busy(false); MT.pdfBusy = false; MT.toast('Peta PDF terpasang', 3000); renderInfo(); MT.lintasan.pdfChanged();
+      }).catch(function (e) {
+        MT.busy(false); MT.pdfBusy = false; MT.toast(e && e.message || 'Gagal memasang peta PDF', 7000);
+        renderInfo(); MT.lintasan.pdfChanged();
+      });
+      return;
+    }
+    // ganti: peta lama tetap dipakai, peta baru disiapkan di latar; pindah saat 80%, lalu cache lama dihapus
+    chip('Menyiapkan peta baru 0%');
+    MT.toast('Menyiapkan peta baru. Peta lama tetap dipakai sampai 80%.', 4500);
+    MT.pdf.replace(f, function (p) { chip('Menyiapkan peta baru ' + Math.round(p * 100) + '%'); }, function () {
+      MT.toast('Sekarang memakai peta baru: ' + f.name, 4500); renderInfo(); MT.lintasan.pdfChanged(true);
+    }).then(function () {
+      chip(''); MT.pdfBusy = false; renderInfo(); MT.lintasan.pdfChanged(true);
+    }).catch(function (e) {
+      chip(''); MT.pdfBusy = false; MT.toast((e && e.message || 'Gagal memasang peta PDF') + ' Peta lama tidak diubah.', 7000);
+      renderInfo(); MT.lintasan.pdfChanged(true);
+    });
+  }
+
   function pickPdf() {
-    if (MT.sheetOpen) return;
-    var inp = $('pdfIn');
-    function go() { inp.value = ''; inp.click(); }
-    if (MT.pdf.has()) MT.confirm('Ganti peta PDF?', 'Hanya satu peta PDF yang disimpan. Peta lama akan diganti.', 'Pilih berkas', go);
-    else go();
+    if (MT.sheetOpen || MT.pdfBusy) { if (MT.pdfBusy) MT.toast('Peta PDF sedang diproses, tunggu sampai selesai', 3500); return; }
+    chooseFile().then(function (f) {
+      if (!f) return;
+      var old = MT.pdf.info();
+      if (!old) { doImport(f, false); return; }
+      MT.confirm('Ganti peta PDF?', 'Lama: ' + old.name + '\nBaru: ' + f.name + '\n\nPeta lama tetap dipakai sampai peta baru siap 80%, lalu dihapus otomatis.', 'Ganti', function () { doImport(f, true); });
+    }).catch(function (e) { MT.toast('Gagal membuka pemilih berkas: ' + (e && e.message || e), 4500); });
   }
 
   MT.initRiwayat = function () {
@@ -112,8 +169,8 @@
       }).catch(function (e) { MT.toast('Gagal membuat KML: ' + (e && e.message || e), 4000); }).then(function () { b.disabled = false; });
     };
 
-    // tombol tersembunyi: tekan lama di ruang kosong sebelah kanan judul (hanya di halaman Riwayat)
-    var tm = 0, sx = 0, sy = 0, z = $('topR');
+    // tekan lama judul "RIWAYAT" (hanya di halaman Riwayat)
+    var tm = 0, sx = 0, sy = 0, z = $('ttl');
     function cancel() { clearTimeout(tm); tm = 0; }
     z.addEventListener('pointerdown', function (e) {
       if (MT.tab !== 'riw') return;
@@ -123,17 +180,5 @@
     z.addEventListener('pointermove', function (e) { if (tm && Math.hypot(e.clientX - sx, e.clientY - sy) > 12) cancel(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { z.addEventListener(n, cancel); });
     z.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-
-    $('pdfIn').onchange = function () {
-      var f = this.files && this.files[0];
-      if (!f) return;
-      MT.busy(true, 'Memasang peta PDF', 'Jangan tutup aplikasi. Ini bisa beberapa menit.', 0);
-      MT.pdf.import(f, function (p) { MT.busy(true, 'Memasang peta PDF', Math.round(p * 100) + '%', p); }).then(function () {
-        MT.busy(false); MT.toast('Peta PDF terpasang', 3000); renderInfo(); MT.lintasan.pdfChanged();
-      }).catch(function (e) {
-        MT.busy(false); MT.toast(e && e.message || 'Gagal memasang peta PDF', 7000);
-        renderInfo(); MT.lintasan.pdfChanged();
-      });
-    };
   };
 })();

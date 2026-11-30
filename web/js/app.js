@@ -18,6 +18,7 @@
     place(0, true);
     $('ttl').textContent = TT[t];
     $('top').classList.toggle('mapmode', t === 'map');
+    $('app').className = 't-' + t;
     document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === t); });
     if (prev === 'map' && t !== 'map') MT.lintasan.hide();
     if (prev === 'riw' && t !== 'riw') MT.riwayat.reset();
