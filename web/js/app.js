@@ -1,4 +1,4 @@
-/* My Trip - pengatur: tiga halaman digeser (Riwayat | Spidometer | Lintasan), tombol Back, mulai setelah data diri */
+/* My Trip - pengatur: tiga halaman (Riwayat | Spidometer | Lintasan) dengan tombol bawah dan geser, tombol Back, mulai setelah data diri */
 (function () {
   'use strict';
   var MT = window.MT, $ = MT.$, started = false;
@@ -18,7 +18,7 @@
     place(0, true);
     $('ttl').textContent = TT[t];
     $('top').classList.toggle('mapmode', t === 'map');
-    document.querySelectorAll('#dots button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === t); });
+    document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === t); });
     if (prev === 'map' && t !== 'map') MT.lintasan.hide();
     if (prev === 'riw' && t !== 'riw') MT.riwayat.reset();
     if (t === 'map') MT.lintasan.show();
@@ -62,8 +62,8 @@
     if (MT.gateOpen) return true;
     if ($('busy').classList.contains('on')) return true;
     var sh = document.querySelectorAll('.cfm');
-    if (sh.length) { sh[sh.length - 1].remove(); MT.sheetOpen = false; return true; }
-    if (MT.tab === 'map' && MT.lintasan.backClose()) return true;
+    if (sh.length) { var top = sh[sh.length - 1], nb = top.querySelector('[data-n]'); if (nb) nb.click(); else { top.remove(); MT.sheetOpen = false; } return true; }
+    if (MT.tab === 'map' && (MT.titik.backClose() || MT.lintasan.backClose())) return true;
     if (MT.tab === 'riw' && $('dayView').style.display !== 'none') { $('toMonth').click(); return true; }
     if (MT.tab !== 'home') { MT.go('home'); return true; }
     return false;
@@ -72,10 +72,10 @@
   function start() {
     if (started) return; started = true;
     pager = $('pager');
-    MT.initSpido(); MT.initLintasan(); MT.initRiwayat();
+    MT.initSpido(); MT.initLintasan(); MT.initRiwayat(); MT.initTitik();
     attach($('v-riw')); attach($('v-home')); attach($('top'));
     document.addEventListener('click', function (e) { if (Date.now() < noClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
-    $('dots').onclick = function (e) {
+    $('nav').onclick = function (e) {
       var b = e.target.closest && e.target.closest('button[data-go]');
       if (b) MT.go(b.getAttribute('data-go'));
     };

@@ -38,7 +38,7 @@
   };
 
   // dialog konfirmasi
-  MT.confirm = function (title, msg, okLabel, fn, danger) {
+  MT.confirm = function (title, msg, okLabel, fn, danger, onNo) {
     var d = document.createElement('div');
     d.className = 'cfm';
     d.innerHTML = '<div><b></b><p></p><div class="row"><button class="btn" data-n="1">Batal</button><button class="btn pri" data-y="1"></button></div></div>';
@@ -48,7 +48,7 @@
     if (danger) { ok.style.background = 'var(--r)'; ok.style.borderColor = 'var(--r)'; ok.style.color = '#fff'; }
     d.onclick = function (e) {
       if (e.target.getAttribute('data-y')) { d.remove(); MT.sheetOpen = false; fn(); }
-      else if (e.target.getAttribute('data-n') || e.target === d) { d.remove(); MT.sheetOpen = false; }
+      else if (e.target.getAttribute('data-n') || e.target === d) { d.remove(); MT.sheetOpen = false; if (onNo) onNo(); }
     };
     MT.sheetOpen = true;
     document.body.appendChild(d);
@@ -130,6 +130,7 @@
         return Promise.resolve({ gps: true });
       },
       locateStop: function () { clearInterval(locTimer); return Promise.resolve(); },
+      getSharedFile: function () { var t = window.__sharedText || ''; window.__sharedText = ''; return Promise.resolve({ text: t }); },
       __seed: function (t, c) { trips.push(t); csv[t.id] = c; }
     };
   }

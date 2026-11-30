@@ -30,9 +30,10 @@
     grp = L.layerGroup().addTo(map);
     liveGrp = L.layerGroup().addTo(map);
     map.on('dragstart', function () { follow = false; });
-    map.on('click', function () { closeTools(); });
+    map.on('click', function () { closeTools(); if (MT.titik && MT.titik.mapClick) MT.titik.mapClick(); });
     var pb0 = MT.pdf.bounds();
     if (pb0) map.fitBounds(pb0);
+    if (MT.titik && MT.titik.mapReady) MT.titik.mapReady(map);
   }
 
   function triIcon(deg) {
@@ -278,11 +279,13 @@
       if (pendingDay) { MT.selDay = pendingDay; selId = pendingId; pendingDay = null; pendingId = null; fitted = false; }
       else if (MT.selDay !== today()) { MT.selDay = today(); selId = null; fitted = false; }
       $('hdrDate').textContent = hdrDate(MT.selDay);
-      setTimeout(function () { if (!map) return; map.invalidateSize(); loadDay(); syncLive(); if (MT.lastFix && MT.S.session) updateMe([MT.lastFix.lat, MT.lastFix.lng], true); }, 30);
+      setTimeout(function () { if (!map) return; map.invalidateSize(); if (MT.titik) MT.titik.onShow(); loadDay(); syncLive(); if (MT.lastFix && MT.S.session) updateMe([MT.lastFix.lat, MT.lastFix.lng], true); }, 30);
     },
     hide: function () { stopLocate('hide'); closeTools(); if (pb && pb.playing) pbPlayPause(false); },
     focus: function (key, id) { pendingDay = key; pendingId = id || null; },
     closeTools: closeTools,
+    map: function () { ensureMap(); return map; },
+    pill: pill,
     backClose: function () {
       if (pb) { pbClose(); return true; }
       if ($('toolSheet').classList.contains('on')) { closeTools(); return true; }
