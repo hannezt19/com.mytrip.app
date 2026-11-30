@@ -257,6 +257,16 @@ public class MyPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Isi berkas KML yang dibuka dari luar aplikasi (sekali baca). */
+    @PluginMethod
+    public void getSharedFile(PluginCall call) {
+        String t = MainActivity.pendingText;
+        MainActivity.pendingText = null;
+        JSObject r = new JSObject();
+        r.put("text", t == null ? "" : t);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void deviceInfo(PluginCall call) {
         JSObject r = new JSObject();

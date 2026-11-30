@@ -1,6 +1,8 @@
 package com.mytrip.app;
 
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -10,15 +12,79 @@ import android.webkit.WebView;
 
 import com.getcapacitor.BridgeActivity;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
 public class MainActivity extends BridgeActivity {
+    /** Isi berkas KML yang dibuka dari WhatsApp/email; diambil halaman web lewat MyPlugin.getSharedFile. */
+    static volatile String pendingText = null;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MyPlugin.class);
         super.onCreate(savedInstanceState);
+        handleIntent(getIntent());
         blackStatusBar();
         try {
             getBridge().getWebView().getSettings().setTextZoom(100);
         } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+        try {
+            final WebView wv = getBridge().getWebView();
+            if (wv != null) {
+                wv.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        wv.evaluateJavascript("window.mtCheckFile && window.mtCheckFile()", null);
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Baca berkas yang dikirim ke aplikasi (Buka dengan / Bagikan ke). Batas 1 MB, hanya teks. */
+    @SuppressWarnings("deprecation")
+    private void handleIntent(Intent it) {
+        if (it == null) return;
+        String a = it.getAction();
+        Uri u = null;
+        try {
+            if (Intent.ACTION_VIEW.equals(a)) {
+                u = it.getData();
+            } else if (Intent.ACTION_SEND.equals(a)) {
+                u = (Uri) it.getParcelableExtra(Intent.EXTRA_STREAM);
+            }
+        } catch (Throwable ignored) {
+        }
+        if (u == null) return;
+        InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(u);
+            if (in == null) return;
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            int total = 0;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > 1000000) return;
+                bo.write(buf, 0, n);
+            }
+            pendingText = new String(bo.toByteArray(), "UTF-8");
+        } catch (Throwable ignored) {
+        } finally {
+            try {
+                if (in != null) in.close();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
