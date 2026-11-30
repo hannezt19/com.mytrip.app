@@ -67,6 +67,9 @@ jobs:
           B=node_modules/@fontsource/barlow/files
           for w in 500 600 700; do cp $BC/barlow-condensed-latin-$w-normal.woff2 web/fonts/bc-$w.woff2; done
           for w in 400 500 600; do cp $B/barlow-latin-$w-normal.woff2 web/fonts/b-$w.woff2; done
+          # font khas untuk watermark foto (Orbitron, lisensi OFL); bila gagal, watermark memakai font cadangan
+          npm install @fontsource/orbitron --no-save || true
+          cp node_modules/@fontsource/orbitron/files/orbitron-latin-700-normal.woff2 web/fonts/wm-700.woff2 || echo "PERINGATAN: font watermark tidak tersedia, dipakai font cadangan"
           ls -la web/fonts
 
       - name: Siapkan jembatan Capacitor dan pustaka untuk halaman web
