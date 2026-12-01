@@ -95,6 +95,40 @@ public class MyPlugin extends Plugin {
         locMgr = null;
     }
 
+    /** Lokasi berasal dari aplikasi lokasi palsu (mock)? */
+    @SuppressWarnings("deprecation")
+    private static boolean isMockLoc(Location l) {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) return l.isMock();
+            return l.isFromMockProvider();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Buka titik di aplikasi peta (Google Maps) lewat intent geo:. */
+    @PluginMethod
+    public void openMap(PluginCall call) {
+        try {
+            Double la = call.getDouble("lat"), lo = call.getDouble("lng");
+            if (la == null || lo == null) { call.reject("Koordinat kosong"); return; }
+            String label = call.getString("label", "Titik");
+            Uri u = Uri.parse("geo:" + la + "," + lo + "?q=" + la + "," + lo + "(" + Uri.encode(label) + ")");
+            Intent it = new Intent(Intent.ACTION_VIEW, u);
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                getContext().startActivity(it);
+            } catch (Exception e1) {
+                Intent w = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + la + "," + lo));
+                w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(w);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Aplikasi peta tidak bisa dibuka: " + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void locateStart(PluginCall call) {
         if (!hasLocation()) {
@@ -114,6 +148,7 @@ public class MyPlugin extends Plugin {
                     o.put("lng", l.getLongitude());
                     o.put("acc", l.hasAccuracy() ? l.getAccuracy() : 999);
                     o.put("v", l.hasSpeed() ? l.getSpeed() : 0);
+                    o.put("mock", isMockLoc(l));
                     notifyListeners("locfix", o);
                 }
 
