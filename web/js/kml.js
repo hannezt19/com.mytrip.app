@@ -8,7 +8,7 @@
 
   MT.kmlName = function (key) {
     var d = keyDate(key), pf = MT.profile || { nama: 'x', nip: '0' };
-    return (MT.slug(pf.depan || pf.nama) || 'pengguna') + '-' + pf.nip + '-' + MT.HARI[d.getDay()] + '-' + p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2) + '.kml';
+    return (MT.slug(pf.panggilan || pf.depan || pf.nama) || 'pengguna') + '-' + pf.nip + '-' + MT.HARI[d.getDay()] + '-' + p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2) + '.kml';
   };
 
   MT.tripsOfDay = function (key) {
@@ -31,7 +31,8 @@
       var marks = MT.marks ? MT.marks.ofDay(key, true) : [], mdel = MT.marks ? MT.marks.delOfDay(key).length : 0;
       if (!trips.length && !marks.length) return null;
       var jobs = trips.map(function (t) { return MT.P.getPoints({ id: t.id }).then(function (r) { return MT.parseCsv(r.csv); }); });
-      return Promise.all(jobs).then(function (all) {
+      return Promise.all([Promise.all(jobs), Promise.all(marks.map(MT.markPlacemark))]).then(function (rr) {
+        var all = rr[0], mpm = rr[1];
         var totM = 0, i, folders = [], styles = [];
         trips.forEach(function (t) { totM += t.dist || 0; });
         for (i = 0; i < COLORS.length; i++) styles.push('<Style id="s' + i + '"><LineStyle><color>' + COLORS[i] + '</color><width>4</width></LineStyle></Style>');
@@ -54,15 +55,15 @@
         });
         var delTxt = dels.map(function (d) { return MT.hm(d.t0) + '–' + MT.hm(d.t1) + ' ' + MT.km(d.dist || 0) + ' km'; }).join('; ');
         var ed = [
-          ['nama_depan', pf.depan], ['nama_belakang', pf.belakang], ['nip', pf.nip], ['id_perangkat', pf.androidId], ['seri_ponsel', pf.model],
+          ['nama_panggilan', pf.panggilan], ['nama_lengkap', pf.lengkap], ['nip', pf.nip], ['id_perangkat', pf.androidId], ['seri_ponsel', pf.model],
           ['tanggal', key], ['hari', MT.HARI[keyDate(key).getDay()]], ['diekspor', new Date().toISOString()],
           ['jumlah_trip', trips.length], ['jumlah_titik', marks.length], ['titik_dihapus', mdel], ['total_km', (totM / 1000).toFixed(3)],
           ['trip_dihapus', dels.length], ['ringkasan_dihapus', delTxt], ['aplikasi', 'My Trip ' + MT.version]
         ].map(function (x) { return '<Data name="' + x[0] + '"><value>' + xml(x[1]) + '</value></Data>'; }).join('');
         var text = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
           '<name>' + xml(name.replace(/\.kml$/, '')) + '</name>' +
-          '<description>' + xml(pf.nama + ' · NIP ' + pf.nip + ' · ' + MT.dayLabel(key) + ' · ' + trips.length + ' trip · ' + MT.km(totM) + ' km') + '</description>' +
-          '<ExtendedData>' + ed + '</ExtendedData>' + styles.join('') + folders.join('') + (marks.length ? '<Folder><name>Titik tanda</name>' + marks.map(MT.markPlacemark).join('') + '</Folder>' : '') + '</Document></kml>\n';
+          '<description>' + xml((pf.lengkap || pf.nama) + ' · NIP ' + pf.nip + ' · ' + MT.dayLabel(key) + ' · ' + trips.length + ' trip · ' + MT.km(totM) + ' km') + '</description>' +
+          '<ExtendedData>' + ed + '</ExtendedData>' + styles.join('') + folders.join('') + (marks.length ? '<Folder><name>Titik tanda</name>' + mpm.join('') + '</Folder>' : '') + '</Document></kml>\n';
         return { name: name, text: text, count: trips.length, dist: totM, deleted: dels.length };
       });
     });

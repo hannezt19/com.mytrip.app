@@ -3,7 +3,7 @@
   'use strict';
   var MT = window.MT = {};
   var cap = window.Capacitor;
-  MT.version = '0.3.2';
+  MT.version = '0.3.3';
   document.addEventListener('DOMContentLoaded', function () { var v = document.getElementById('verTxt'); if (v) v.textContent = 'Versi ' + MT.version; });
   MT.native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
 
@@ -128,10 +128,11 @@
       deviceInfo: function () { return Promise.resolve({ androidId: 'mock0123456789ab', model: 'SM-A155F', sdk: 0 }); },
       locateStart: function () {
         var n = 0; clearInterval(locTimer);
-        locTimer = setInterval(function () { n++; emit('locfix', { t: Date.now(), lat: -4.95 + n * 0.00001, lng: 105.2, acc: Math.max(6, 60 - n * 6), v: 0 }); }, 500);
+        locTimer = setInterval(function () { n++; emit('locfix', { t: Date.now(), lat: -4.95 + n * 0.00001, lng: 105.2, acc: Math.max(6, 60 - n * 6), v: 0, mock: !!window.__mockLoc }); }, 500);
         return Promise.resolve({ gps: true });
       },
       locateStop: function () { clearInterval(locTimer); return Promise.resolve(); },
+      openMap: function (o) { try { window.open('https://www.google.com/maps/search/?api=1&query=' + o.lat + ',' + o.lng, '_blank'); } catch (e) {} return Promise.resolve(); },
       getSharedFile: function () { var t = window.__sharedText || ''; window.__sharedText = ''; return Promise.resolve({ text: t }); },
       __seed: function (t, c) { trips.push(t); csv[t.id] = c; }
     };

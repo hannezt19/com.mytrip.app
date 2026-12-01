@@ -56,7 +56,7 @@
     var pf = MT.profile || {}, p = MT.pdf.info();
     return Promise.all([MT.TC.size(), MT.P.listDeleted().catch(function () { return { trips: [] }; })]).then(function (r) {
       var mb = (r[0] / 1048576).toFixed(0), del = (r[1].trips || []).length;
-      $('info').innerHTML = kv('Nama', pf.nama || '-') + kv('NIP', pf.nip || '-') + kv('Seri ponsel', pf.model || '-') + kv('ID perangkat', pf.androidId || '-') +
+      $('info').innerHTML = kv('Nama panggilan', pf.panggilan || '-') + kv('Nama lengkap', pf.lengkap || '-') + kv('NIP', pf.nip || '-') + kv('Seri ponsel', pf.model || '-') + kv('ID perangkat', pf.androidId || '-') +
         kv('Cache peta satelit', mb + ' MB dari ' + Math.round(MT.TC.cap / 1048576) + ' MB') +
         kv('Peta PDF', p ? p.name + ' (' + (p.bytes / 1048576).toFixed(1) + ' MB)' : 'Belum ada') +
         kv('Trip dihapus', String(del));
