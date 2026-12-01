@@ -155,7 +155,7 @@ jobs:
           PUB=android/app/src/main/assets/public
           ls -la "$PUB" "$PUB/js" "$PUB/vendor" || true
           test -s "$PUB/index.html" || (echo "GAGAL: index.html tidak ada di dalam aplikasi" && exit 1)
-          for f in js/core.js js/app.js vendor/capacitor-core.js vendor/leaflet.js style.css; do
+          for f in js/core.js js/kode.js js/titik.js js/app.js vendor/capacitor-core.js vendor/leaflet.js style.css; do
             test -s "$PUB/$f" || (echo "GAGAL: $f kosong atau tidak ada" && exit 1)
           done
           echo "Isi aplikasi lengkap."
