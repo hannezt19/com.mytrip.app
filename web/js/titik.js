@@ -343,14 +343,17 @@
       if (!P) { // browser (uji): unduh berkas titik
         return MT.saveText(base + '.kml', text).then(function () { sent(m, base); });
       }
-      var kmlPath = 'MyTrip/' + base + '.kml', files = [];
+      var kmlPath = 'MyTrip/' + base + '.kml', files = [], hasPhoto = false;
       return P.Filesystem.writeFile({ path: kmlPath, data: text, directory: 'CACHE', encoding: 'utf8', recursive: true }).then(function (w) {
         files.push(w.uri);
         if (withPhoto && m.photo) {
-          return P.Filesystem.stat({ path: m.photo, directory: 'CACHE' }).then(function (st) { files.unshift(st.uri); }, function () { m.photo = null; });
+          return P.Filesystem.stat({ path: m.photo, directory: 'CACHE' }).then(function (st) { files.unshift(st.uri); hasPhoto = true; }, function () { m.photo = null; });
         }
       }).then(function () {
-        return P.Share.share({ title: 'Titik ' + lab(m), text: shareText(m), files: files, dialogTitle: 'Kirim titik' });
+        // Bila ada foto, teks TIDAK disertakan: WhatsApp membuang foto dan hanya mengirim teks bila berkas dan teks dikirim bersamaan.
+        var opt = { title: 'Titik ' + lab(m), files: files, dialogTitle: 'Kirim titik' };
+        if (!hasPhoto) opt.text = shareText(m);
+        return P.Share.share(opt);
       }).then(function () { sent(m, base); }).catch(function (e) {
         var msg = e && e.message || String(e);
         if (/cancel/i.test(msg)) MT.toast('Belum dikirim. Buka titiknya lalu ketuk Kirim ulang.', 5000);
