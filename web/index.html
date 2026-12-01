@@ -33,7 +33,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
         <div id="monthList"></div>
         <div class="h2">INFO</div>
         <div class="card" id="info" style="margin-top:0"></div>
-        <div class="muted" style="margin:.75rem 0 0;text-align:center">My Trip · Versi 0.3.2</div>
+        <div class="muted" style="margin:.75rem 0 0;text-align:center">My Trip · Versi 0.3.3</div>
       </div>
       <div id="dayView" style="display:none">
         <div class="row" style="margin-top:.5rem">
@@ -94,6 +94,15 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
         <div class="seg" id="mkScope"><button data-s="day" class="on">Hari</button><button data-s="all">Semua</button></div>
         <button class="btn" id="mkList">Daftar</button>
       </div>
+      <div id="aim" aria-hidden="true"><i></i></div>
+      <div id="aimXY" role="button"><span id="aimTxt"></span><small id="aimCnt"></small></div>
+      <div id="aimTot"></div>
+      <div id="aimBar">
+        <button class="btn" id="aimX" aria-label="Tutup Tandai">✕</button>
+        <button class="btn" id="aimUndo" aria-label="Urungkan titik terakhir">↶</button>
+        <button id="aimPlus" aria-label="Tambah titik di tengah layar">+</button>
+        <button class="btn pri" id="aimSave">Simpan</button>
+      </div>
       <div id="markCard"></div>
       <div id="markPanel"></div>
       <div id="toolSheet">
@@ -124,16 +133,16 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <div id="busy"><div><b id="busyT">Memproses…</b><div class="bar"><i id="busyBar"></i></div><div class="muted" id="busyM"></div></div></div>
 <input type="file" id="pdfIn" accept="application/pdf,.pdf" style="display:none">
 <input type="file" id="camIn" accept="image/*" capture="environment" style="display:none">
-<input type="file" id="kmlIn" accept=".kml,application/vnd.google-earth.kml+xml,text/xml,application/xml" style="display:none">
+<input type="file" id="kmlIn" style="display:none">
 
 <!-- Data diri: wajib diisi sebelum aplikasi bisa dipakai -->
 <div id="gate">
   <h1>MY TRIP</h1>
   <div class="muted">Isi data diri sebelum memakai aplikasi. Data ini dicantumkan pada setiap berkas yang dikirim, supaya tidak tertukar dengan pengguna lain.</div>
-  <label for="gDepan">NAMA DEPAN</label>
-  <input id="gDepan" type="text" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="Nama panggilan, mis. Santoso">
-  <label for="gBelakang">NAMA BELAKANG (BOLEH KOSONG)</label>
-  <input id="gBelakang" type="text" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="Nama belakang">
+  <label for="gDepan">NAMA PANGGILAN (2-8 HURUF)</label>
+  <input id="gDepan" type="text" autocomplete="off" autocapitalize="words" maxlength="8" placeholder="Mis. Dodi">
+  <label for="gBelakang">NAMA LENGKAP</label>
+  <input id="gBelakang" type="text" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Mis. Dodi Setiawan">
   <label for="gNip">NIP (4 ATAU 6 ANGKA)</label>
   <input id="gNip" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Hanya angka">
   <label>SERI PONSEL (OTOMATIS)</label>
@@ -153,6 +162,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <script src="js/spido.js"></script>
 <script src="js/lintasan.js"></script>
 <script src="js/riwayat.js"></script>
+<script src="js/kode.js"></script>
 <script src="js/titik.js"></script>
 <script src="js/app.js"></script>
 </body>

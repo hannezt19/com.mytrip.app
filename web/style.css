@@ -141,8 +141,7 @@ button,input,select{font-family:inherit;color:inherit}
 #v-map.pb #mapChip{display:none}
 
 /* titik tanda */
-#bMark{display:none}
-#v-map.tm #bMark{display:flex}
+#bMark{display:flex}
 #v-map.tm #accPill{top:7.4rem}
 #markBar{position:absolute;z-index:505;left:.625rem;top:3.9rem;display:none;gap:.5rem;align-items:center}
 #v-map.tm #markBar{display:flex}
@@ -177,3 +176,41 @@ button,input,select{font-family:inherit;color:inherit}
 #app.t-home #verBar{display:block}
 #pdfProg{position:absolute;z-index:520;left:.625rem;top:.5rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:1rem;padding:.3rem .75rem;font-size:.875rem;font-weight:700;display:none}
 @font-face{font-family:'MTWM';font-weight:700;src:url('fonts/wm-700.woff2') format('woff2');font-display:block}
+
+/* Tandai: teropong, tombol +, alat ukur */
+#aim,#aimXY,#aimTot,#aimBar{display:none}
+#v-map.aim #aim{display:block;position:absolute;z-index:508;left:50%;top:50%;width:3.25rem;height:3.25rem;margin:-1.625rem 0 0 -1.625rem;pointer-events:none}
+#aim i{position:absolute;inset:0;border:3px solid #3B82F6;border-radius:50%;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff}
+#aim i::before,#aim i::after{content:"";position:absolute;background:#3B82F6;box-shadow:0 0 0 1px #fff}
+#aim i::before{left:50%;top:-.5rem;bottom:-.5rem;width:2px;margin-left:-1px}
+#aim i::after{top:50%;left:-.5rem;right:-.5rem;height:2px;margin-top:-1px}
+#v-map.aim #aimXY{display:block;position:absolute;z-index:520;left:.625rem;right:5.6rem;bottom:5.5rem;text-align:center;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:.75rem;padding:.3rem .5rem;font-weight:700;font-size:.9375rem;cursor:pointer}
+#aimXY small{display:block;color:#9fb0b8;font-size:.75rem;font-weight:600}
+#v-map.aim #aimTot{display:none;position:absolute;z-index:520;left:50%;top:7.4rem;transform:translateX(-50%);background:#3B82F6;color:#fff;border:3px solid #000;border-radius:1.5rem;padding:.4rem 1.1rem;font-weight:800;font-size:1.125rem;white-space:nowrap;box-shadow:0 .25rem .75rem rgba(0,0,0,.45)}
+#v-map.aim #aimBar{display:flex;position:absolute;z-index:520;left:.625rem;right:5.6rem;bottom:.75rem;gap:.5rem;align-items:center}
+#aimBar .btn{background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:.75rem;height:3.5rem;min-width:3.5rem;padding:0 .75rem;font-size:1.125rem}
+#aimBar .btn.pri{background:#fff;color:#000}
+#aimBar .btn:disabled{opacity:.4}
+#aimPlus{width:4.25rem;height:4.25rem;border-radius:50%;background:#3B82F6;color:#fff;border:3px solid #fff;box-shadow:0 0 0 2px #000,0 .25rem .75rem rgba(0,0,0,.5);font-size:2.5rem;line-height:1;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto;padding:0;flex-shrink:0}
+#aimBar #aimSave{margin-left:auto}
+#v-map.aim #markCard,#v-map.aim #markPanel{display:none!important}
+.dlab{pointer-events:none}
+.dlab{display:flex;align-items:center;justify-content:center;background:none;border:0}
+.dlab span{display:inline-block;background:#fff;color:#000;border:2px solid #3B82F6;border-radius:.6rem;padding:.1rem .45rem;font-weight:800;font-size:.875rem;white-space:nowrap}
+.npn{display:flex;justify-content:space-between;align-items:center;margin:.35rem 0;color:var(--tx2)}
+.npn b{font-family:var(--cond);font-size:1.5rem;color:var(--tx)}
+.cfm .npl{display:block;margin:.5rem 0 .25rem;font-size:.8125rem;font-weight:700;letter-spacing:.06em;color:var(--tx2)}
+.cfm textarea{width:100%;min-height:4.5rem;border-radius:.75rem;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:.6rem .75rem;font:inherit;font-size:1rem;resize:none;margin-bottom:.75rem}
+#markCard{max-height:56%;overflow-y:auto}
+#markCard .mch{display:flex;align-items:center;gap:.5rem}
+#markCard .tag{font-size:.75rem;font-weight:700;border-radius:.5rem;padding:.1rem .45rem;color:#fff}
+#markCard .tag.p{background:#3B82F6}#markCard .tag.k{background:#FF5B50}
+#markCard .mcnote{margin:.4rem 0;padding:.5rem .6rem;background:#1d2a30;border-left:4px solid #3B82F6;border-radius:.5rem;font-size:1rem;font-weight:600;white-space:pre-wrap}
+#markCard .prv{display:block;color:#8a949b;font-size:.75rem;margin-top:-.05rem}
+#markCard .mcwarn{margin-top:.35rem;font-size:.8125rem;font-weight:700;color:#F5C518}
+#markCard .mcwarn.r{color:#FF8A80}
+#markCard .xy{font-weight:700;color:#fff}
+.mkrow .dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin-right:.4rem;border:2px solid #fff}
+.mkrow .dot.y{background:#F5C518}.mkrow .dot.r{background:#FF5B50}.mkrow .dot.b{background:#3B82F6}.mkrow .dot.f{background:#FF5B50;box-shadow:0 0 0 2px #fff}
+.mkrow.go{background:#12263d}
+#v-map.aim #mapChip,#v-map.aim #chips{display:none}
