@@ -414,9 +414,12 @@ public class MyPlugin extends Plugin {
     @PluginMethod
     public void getSharedFile(PluginCall call) {
         String t = MainActivity.pendingText;
+        String b = MainActivity.pendingB64;
         MainActivity.pendingText = null;
+        MainActivity.pendingB64 = null;
         JSObject r = new JSObject();
         r.put("text", t == null ? "" : t);
+        r.put("b64", b == null ? "" : b);
         call.resolve(r);
     }
 

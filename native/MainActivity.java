@@ -18,6 +18,8 @@ import java.io.InputStream;
 public class MainActivity extends BridgeActivity {
     /** Isi berkas KML yang dibuka dari WhatsApp/email; diambil halaman web lewat MyPlugin.getSharedFile. */
     static volatile String pendingText = null;
+    /** Isi berkas yang sama dalam base64 (untuk data blok zip dari HZ Trip). */
+    static volatile String pendingB64 = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -50,7 +52,7 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    /** Baca berkas yang dikirim ke aplikasi (Buka dengan / Bagikan ke). Batas 1 MB, hanya teks. */
+    /** Baca berkas yang dikirim ke aplikasi (Buka dengan / Bagikan ke). Batas 4 MB (teks KML maksimal 1 MB). */
     @SuppressWarnings("deprecation")
     private void handleIntent(Intent it) {
         if (it == null) return;
@@ -75,10 +77,12 @@ public class MainActivity extends BridgeActivity {
             int total = 0;
             while ((n = in.read(buf)) > 0) {
                 total += n;
-                if (total > 1000000) return;
+                if (total > 4000000) return;
                 bo.write(buf, 0, n);
             }
-            pendingText = new String(bo.toByteArray(), "UTF-8");
+            byte[] all = bo.toByteArray();
+            pendingText = all.length <= 1000000 ? new String(all, "UTF-8") : "";
+            pendingB64 = android.util.Base64.encodeToString(all, android.util.Base64.NO_WRAP);
         } catch (Throwable ignored) {
         } finally {
             try {

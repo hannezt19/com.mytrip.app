@@ -183,7 +183,7 @@ public class TripService extends Service implements LocationListener {
             long t0 = 0, t1 = 0, pt = 0;
             double dist = 0, plat = 0, plng = 0;
             float max = 0;
-            int n = 0;
+            int n = 0, mockN = 0;
             while ((ln = br.readLine()) != null) {
                 String[] p = ln.split(",");
                 if (p.length < 5) continue;
@@ -198,6 +198,7 @@ public class TripService extends Service implements LocationListener {
                         if (dt > 0 && d / dt * 3.6 < 250.0) dist += d;
                     }
                     if (acc <= ACC_GOOD && v * 3.6f <= 250f && v * 3.6f > max) max = v * 3.6f;
+                    if (p.length >= 7 && "1".equals(p[6].trim())) mockN++;
                     t1 = t;
                     pt = t;
                     plat = la;
@@ -214,6 +215,7 @@ public class TripService extends Service implements LocationListener {
             o.put("dist", Math.round(dist));
             o.put("max", Math.round(max * 10f) / 10.0);
             o.put("n", n);
+            if (mockN > 0) o.put("mock", mockN);
             return o;
         } catch (Exception e) {
             return null;
@@ -401,6 +403,17 @@ public class TripService extends Service implements LocationListener {
         interval = 0;
     }
 
+    /** Lokasi berasal dari aplikasi lokasi palsu (mock)? */
+    @SuppressWarnings("deprecation")
+    private static boolean isMockLoc(Location l) {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) return l.isMock();
+            return l.isFromMockProvider();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     // ---------- titik GPS ----------
     @Override
     public void onLocationChanged(Location loc) {
@@ -428,7 +441,7 @@ public class TripService extends Service implements LocationListener {
         }
         if (!session || acc > ACC_MAX) return;
         double alt = loc.hasAltitude() ? loc.getAltitude() : 0.0;
-        double[] p = new double[]{t, lat, lng, v, acc, alt};
+        double[] p = new double[]{t, lat, lng, v, acc, alt, isMockLoc(loc) ? 1.0 : 0.0};
         if ("rec".equals(state)) onRec(p); else onWait(p);
         long now = System.currentTimeMillis();
         if (now - lastNotifT > 15000L) {
@@ -527,7 +540,7 @@ public class TripService extends Service implements LocationListener {
         }
         if (acc <= ACC_GOOD && v * 3.6f <= 250f && v * 3.6f > segMax) segMax = v * 3.6f;
         try {
-            wr.write(String.format(Locale.US, "%d,%.6f,%.6f,%.2f,%.1f,%.0f\n", t, lat, lng, v, acc, p[5]));
+            wr.write(String.format(Locale.US, "%d,%.6f,%.6f,%.2f,%.1f,%.0f,%d\n", t, lat, lng, v, acc, p[5], p.length > 6 && p[6] > 0 ? 1 : 0));
             long now = System.currentTimeMillis();
             if (now - lastFlush > 3000L) {
                 wr.flush();
