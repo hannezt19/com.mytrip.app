@@ -3,7 +3,7 @@
   'use strict';
   var MT = window.MT = {};
   var cap = window.Capacitor;
-  MT.version = '0.3.4';
+  MT.version = '0.3.5';
   document.addEventListener('DOMContentLoaded', function () { var v = document.getElementById('verTxt'); if (v) v.textContent = 'Versi ' + MT.version; });
   MT.native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
 
@@ -133,7 +133,7 @@
       },
       locateStop: function () { clearInterval(locTimer); return Promise.resolve(); },
       openMap: function (o) { try { window.open('https://www.google.com/maps/search/?api=1&query=' + o.lat + ',' + o.lng, '_blank'); } catch (e) {} return Promise.resolve(); },
-      getSharedFile: function () { var t = window.__sharedText || ''; window.__sharedText = ''; return Promise.resolve({ text: t }); },
+      getSharedFile: function () { var t = window.__sharedText || '', b = window.__sharedB64 || ''; window.__sharedText = ''; window.__sharedB64 = ''; return Promise.resolve({ text: t, b64: b }); },
       __seed: function (t, c) { trips.push(t); csv[t.id] = c; }
     };
   }

@@ -73,7 +73,7 @@
   function start() {
     if (started) return; started = true;
     pager = $('pager');
-    MT.initSpido(); MT.initLintasan(); MT.initRiwayat(); MT.initTitik();
+    MT.initSpido(); MT.initLintasan(); MT.initRiwayat(); MT.initTitik(); MT.initBlok();
     attach($('v-riw')); attach($('v-home')); attach($('top'));
     document.addEventListener('click', function (e) { if (Date.now() < noClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
     $('nav').onclick = function (e) {

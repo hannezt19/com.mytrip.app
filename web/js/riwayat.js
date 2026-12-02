@@ -40,7 +40,7 @@
       tr.forEach(function (t, i) {
         var hrs = Math.max(1 / 3600, (t.t1 - t.t0) / 3600000);
         h += '<div class="trip"><div class="h"><b>Trip ' + (i + 1) + '</b><span>' + MT.hm(t.t0) + ' – ' + MT.hm(t.t1) + '</span></div>' +
-          '<div class="m">' + MT.km(t.dist) + ' km · maks ' + Math.round(t.max) + ' km/j · rata-rata ' + Math.round(t.dist / 1000 / hrs) + ' km/j · ' + MT.dur(t.t1 - t.t0) + '</div>' +
+          '<div class="m">' + MT.km(t.dist) + ' km · maks ' + Math.round(t.max) + ' km/j · rata-rata ' + Math.round(t.dist / 1000 / hrs) + ' km/j · ' + MT.dur(t.t1 - t.t0) + '</div>' + (t.mock > 0 ? '<div class="m" style="color:var(--r);font-weight:700">Lokasi palsu terdeteksi (' + t.mock + ' titik)</div>' : '') +
           '<div class="row"><button class="btn sm" data-v="' + MT.esc(t.id) + '">Lihat di peta</button><button class="btn sm danger" data-d="' + MT.esc(t.id) + '">Hapus</button></div></div>';
       });
       $('tripList').innerHTML = h || '<div class="empty">Tidak ada trip pada hari ini.</div>';
@@ -63,7 +63,13 @@
     });
   }
 
-  function refresh() { return view === 'day' ? renderDay() : Promise.all([renderMonth(), renderInfo()]); }
+  function renderBlok() {
+    var i = MT.blok && MT.blok.info(), el = $('blokInfo'); if (!el) return;
+    el.textContent = i ? 'Master: ' + i.name + ' · ' + i.n + ' blok' + (i.tgl ? ' · diekspor ' + i.tgl : '') + (MT.blok.isOn() ? '' : ' · disembunyikan') : 'Belum ada data blok. Impor berkas .hzblok dari HZ Trip.';
+    $('blokImp').textContent = i ? 'Ganti data blok' : 'Impor data blok';
+  }
+
+  function refresh() { renderBlok(); return view === 'day' ? renderDay() : Promise.all([renderMonth(), renderInfo()]); }
 
   MT.riwayat = {
     show: function () { refresh(); },
@@ -137,6 +143,7 @@
 
   MT.initRiwayat = function () {
     setView('month');
+    if (MT.blok) MT.blok.onChange(renderBlok);
     $('monthList').onclick = function (e) {
       var r = e.target.closest && e.target.closest('.mrow');
       if (!r) return;

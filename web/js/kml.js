@@ -44,7 +44,7 @@
           var f = '<Folder><name>' + xml(lbl) + '</name>';
           f += '<Placemark><name>' + xml('Trip ' + (k + 1)) + '</name><description>' + xml(desc) + '</description><styleUrl>#s' + (k % COLORS.length) + '</styleUrl>' +
             '<TimeSpan><begin>' + new Date(t.t0).toISOString() + '</begin><end>' + new Date(t.t1).toISOString() + '</end></TimeSpan>' +
-            '<ExtendedData><Data name="jarak_km"><value>' + (t.dist / 1000).toFixed(3) + '</value></Data><Data name="maks_kmj"><value>' + Math.round(t.max * 10) / 10 + '</value></Data><Data name="rata_kmj"><value>' + avg.toFixed(1) + '</value></Data><Data name="mulai"><value>' + MT.hms(t.t0) + '</value></Data><Data name="selesai"><value>' + MT.hms(t.t1) + '</value></Data><Data name="titik"><value>' + pts.length + '</value></Data></ExtendedData>' +
+            '<ExtendedData><Data name="jarak_km"><value>' + (t.dist / 1000).toFixed(3) + '</value></Data><Data name="maks_kmj"><value>' + Math.round(t.max * 10) / 10 + '</value></Data><Data name="rata_kmj"><value>' + avg.toFixed(1) + '</value></Data><Data name="mulai"><value>' + MT.hms(t.t0) + '</value></Data><Data name="selesai"><value>' + MT.hms(t.t1) + '</value></Data><Data name="titik"><value>' + pts.length + '</value></Data><Data name="lokasi_palsu"><value>' + (t.mock || 0) + '</value></Data></ExtendedData>' +
             '<LineString><tessellate>1</tessellate><coordinates>' + coords + '</coordinates></LineString></Placemark>';
           if (pts.length) {
             var a = pts[0], z = pts[pts.length - 1];

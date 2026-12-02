@@ -8,7 +8,13 @@
   var trips = [], pts = {}, selId = null, fitted = false, pendingDay = null, pendingId = null;
   var liveId = null, livePrev = null, liveRun = null, liveColor = null, liveT = 0;
   var locating = false, locTimer = 0, pillT = 0, firstLoc = true, refineT = 0;
-  var pb = null;
+  var pb = null, accOpen = false;
+
+  // daftar fitur panel Alat: modul lain menambah satu entri {id, o (urutan), label, icon (isi svg), run, on?}
+  MT.tools = {
+    defs: [],
+    add: function (d) { MT.tools.defs = MT.tools.defs.filter(function (x) { return x.id !== d.id; }); MT.tools.defs.push(d); }
+  };
 
   MT.selDay = MT.dayKey(Date.now());
   function today() { return MT.dayKey(Date.now()); }
@@ -30,10 +36,11 @@
     grp = L.layerGroup().addTo(map);
     liveGrp = L.layerGroup().addTo(map);
     map.on('dragstart', function () { follow = false; });
-    map.on('click', function () { closeTools(); if (MT.titik && MT.titik.mapClick) MT.titik.mapClick(); });
+    map.on('click', function () { closeTools(); if (accOpen) { accOpen = false; renderChips(); } if (MT.titik && MT.titik.mapClick) MT.titik.mapClick(); });
     var pb0 = MT.pdf.bounds();
     if (pb0) map.fitBounds(pb0);
     if (MT.titik && MT.titik.mapReady) MT.titik.mapReady(map);
+    if (MT.blok && MT.blok.attach) MT.blok.attach(map);
   }
 
   function triIcon(deg) {
@@ -98,13 +105,17 @@
     if (fit && b && (selId || !fitted)) { map.fitBounds(b, { padding: [60, 60], maxZoom: 18 }); fitted = true; }
   }
   function renderChips() {
-    var h = '';
+    var h = '', sel = null;
     trips.forEach(function (t) {
-      h += '<button class="chip' + (String(t.id) === String(selId) ? ' on' : '') + '" data-id="' + MT.esc(t.id) + '">' + MT.hm(t.t0) + '–' + MT.hm(t.t1) + '</button>';
+      var on = String(t.id) === String(selId); if (on) sel = t;
+      h += '<button class="chip' + (on ? ' on' : '') + '" data-id="' + MT.esc(t.id) + '">' + MT.hm(t.t0) + '–' + MT.hm(t.t1) + '</button>';
     });
-    if (isToday() && recording()) h += '<span class="chip live"><i></i>Berjalan</span>';
+    var live = isToday() && recording();
+    if (live) h += '<span class="chip live"><i></i>Berjalan</span>';
     if (!h) h = '<span class="chip none">Belum ada trip hari ini</span>';
-    $('chips').innerHTML = h;
+    var lbl = sel ? MT.hm(sel.t0) + '–' + MT.hm(sel.t1) : String(trips.length);
+    $('chips').innerHTML = '<button class="tripbtn' + (accOpen ? ' open' : '') + '" id="tripBtn" aria-expanded="' + (accOpen ? 'true' : 'false') + '">' + (live ? '<i class="rd"></i>' : '') + 'Trip <b>' + lbl + '</b> <span class="ar">' + (accOpen ? '▴' : '▾') + '</span></button>' +
+      '<div class="tripacc' + (accOpen ? ' on' : '') + '">' + h + '</div>';
     var d = 0; trips.forEach(function (t) { d += t.dist || 0; });
     $('mapChip').textContent = trips.length + ' trip · ' + MT.km(d) + ' km';
   }
@@ -210,6 +221,20 @@
 
   // ---------- alat peta ----------
   function closeTools() { $('toolSheet').classList.remove('on'); }
+  function toolsBuild() {
+    var h = '<div class="tph">Alat peta</div><div class="tgrid">';
+    MT.tools.defs.slice().sort(function (a, b) { return a.o - b.o; }).forEach(function (d) {
+      var st = d.on && d.on();
+      h += '<button class="tt' + (st ? ' st' : '') + '" data-t="' + d.id + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + d.icon + '</svg><span>' + d.label + '</span></button>';
+    });
+    $('toolSheet').innerHTML = h + '</div>';
+  }
+  function toggleTools() {
+    var el = $('toolSheet');
+    if (el.classList.contains('on')) { closeTools(); return; }
+    accOpen = false; renderChips();
+    toolsBuild(); el.classList.add('on');
+  }
   function fitAll() {
     var b = MT.mapBounds || (pdfOn ? MT.pdf.bounds() : null);
     if (b) map.fitBounds(b, { padding: [60, 60], maxZoom: 18 }); else MT.toast('Belum ada trip pada hari ini');
@@ -297,7 +322,7 @@
       $('hdrDate').textContent = hdrDate(MT.selDay);
       setTimeout(function () { if (!map) return; map.invalidateSize(); if (MT.titik) MT.titik.onShow(); loadDay(); syncLive(); if (MT.lastFix && MT.S.session) updateMe([MT.lastFix.lat, MT.lastFix.lng], true); }, 30);
     },
-    hide: function () { stopLocate('hide'); closeTools(); if (pb && pb.playing) pbPlayPause(false); },
+    hide: function () { stopLocate('hide'); closeTools(); accOpen = false; if (pb && pb.playing) pbPlayPause(false); },
     focus: function (key, id) { pendingDay = key; pendingId = id || null; },
     closeTools: closeTools,
     map: function () { ensureMap(); return map; },
@@ -305,6 +330,7 @@
     backClose: function () {
       if (pb) { pbClose(); return true; }
       if ($('toolSheet').classList.contains('on')) { closeTools(); return true; }
+      if (accOpen) { accOpen = false; renderChips(); return true; }
       return false;
     },
     pdfChanged: function (keep) {
@@ -324,14 +350,23 @@
     MT.on('state', function () { if (!map) return; syncLive(); renderChips(); renderTrips(false); });
     $('bPdf').onclick = function () { ensureMap(); showPdf(!pdfOn); };
     $('bLoc').onclick = function () { startLocate(); };
-    $('bTool').onclick = function () { $('toolSheet').classList.toggle('on'); };
-    $('tFit').onclick = function () { closeTools(); fitAll(); };
-    $('tPlay').onclick = function () { pbOpen(); };
+    MT.tools.add({ id: 'play', o: 50, label: 'Putar ulang', icon: '<path d="M8 5v14l11-7z"/>', run: function () { ensureMap(); pbOpen(); } });
+    MT.tools.add({ id: 'fit', o: 60, label: 'Lihat semua', icon: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', run: function () { ensureMap(); fitAll(); } });
+    $('bTool').onclick = toggleTools;
+    $('toolSheet').onclick = function (e) {
+      var b = e.target.closest && e.target.closest('.tt[data-t]');
+      if (!b) return;
+      var id = b.getAttribute('data-t'), d = MT.tools.defs.filter(function (x) { return x.id === id; })[0];
+      closeTools();
+      if (d && d.run) d.run();
+    };
     $('chips').onclick = function (e) {
+      if (e.target.closest && e.target.closest('#tripBtn')) { accOpen = !accOpen; renderChips(); return; }
       var b = e.target.closest && e.target.closest('.chip[data-id]');
       if (!b) return;
       var id = b.getAttribute('data-id');
       selId = String(selId) === id ? null : id;
+      accOpen = false;
       pbClose(); renderChips(); renderTrips(true);
       if (!selId) fitAll();
     };
