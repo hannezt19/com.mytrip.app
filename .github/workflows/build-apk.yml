@@ -155,7 +155,7 @@ jobs:
           PUB=android/app/src/main/assets/public
           ls -la "$PUB" "$PUB/js" "$PUB/vendor" || true
           test -s "$PUB/index.html" || (echo "GAGAL: index.html tidak ada di dalam aplikasi" && exit 1)
-          for f in js/core.js js/kode.js js/titik.js js/app.js vendor/capacitor-core.js vendor/leaflet.js style.css; do
+          for f in js/core.js js/kode.js js/titik.js js/blok.js js/app.js vendor/capacitor-core.js vendor/leaflet.js style.css; do
             test -s "$PUB/$f" || (echo "GAGAL: $f kosong atau tidak ada" && exit 1)
           done
           echo "Isi aplikasi lengkap."
@@ -223,6 +223,18 @@ jobs:
                       <data android:mimeType="application/vnd.google-earth.kml+xml" />
                       <data android:mimeType="application/octet-stream" />
                       <data android:mimeType="text/xml" />
+                      <data android:mimeType="application/zip" />
+                      <data android:mimeType="application/x-zip-compressed" />
+                      <data android:mimeType="application/json" />
+                  </intent-filter>
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <data android:scheme="content" />
+                      <data android:scheme="file" />
+                      <data android:mimeType="application/zip" />
+                      <data android:mimeType="application/x-zip-compressed" />
+                      <data android:mimeType="application/json" />
                   </intent-filter>
           '''
           i = s.index("</activity>")
