@@ -437,8 +437,11 @@
     if (g) h += '<div class="mkrow go" data-go="' + g[0] + ',' + g[1] + '"><b>Pergi ke koordinat</b><small>' + ll6(g[0], g[1]) + ' · ketuk untuk memindah peta dan menandai</small></div>';
     blkRes = MT.blok ? MT.blok.search(query) : [];
     blkRes.forEach(function (x, k) { h += '<div class="mkrow blk" data-blk="' + k + '"><b>Blok ' + esc(x.n) + '</b><small>ketuk untuk melihat blok di peta</small></div>'; });
+    var q0 = query.trim();
+    if (q0 && !g && MT.blok && !MT.blok.has()) h += '<div class="mkrow blk" data-impblok="1"><b>Belum ada data blok</b><small>Ketuk untuk mengimpor berkas .hzblok dari HZ Trip. Pencarian nomor blok memakai data ini.</small></div>';
+    else if (q0 && !g && MT.blok && MT.blok.has() && !blkRes.length) h += '<div class="mkrow nf"><b>Blok "' + esc(q0) + '" tidak ditemukan</b><small>Cek nomor blok, atau impor data blok yang lebih baru.</small></div>';
     view = visible();
-    if (!view.length) return h + (g || blkRes.length ? '' : '<div class="muted" style="padding:.75rem .25rem;color:#cfd8dc">Tidak ada titik' + (scope === 'day' ? ' hari ini. Ketuk Semua untuk melihat seluruhnya.' : '.') + '</div>');
+    if (!view.length) return h + (g || blkRes.length || h ? '' : '<div class="muted" style="padding:.75rem .25rem;color:#cfd8dc">Tidak ada titik' + (scope === 'day' ? ' hari ini. Ketuk Semua untuk melihat seluruhnya.' : '.') + '</div>');
     return h + view.map(function (m) {
       var w = m.own ? { pg: m.panggilan } : who(m);
       return '<div class="mkrow' + (m.id === selId ? ' on' : '') + '" data-id="' + esc(m.id) + '"><b><i class="dot ' + (m.flag ? 'f' : (m.own ? 'y' : (m.src === 'peta' ? 'b' : 'r'))) + '"></i>' + esc(lab(m)) + '</b><span>' + dt(m.t) + '</span><small>' + esc(w.pg) + ' · ' + esc(m.nip) + (m.src === 'peta' ? ' · peta' : ' · ±' + m.acc + ' m') + (m.own ? ' · milik saya' : '') + '</small></div>';
@@ -653,6 +656,8 @@
     $('markPanel').onclick = function (e) {
       var row = e.target.closest && e.target.closest('.mkrow'), id = e.target.id, sc = e.target.getAttribute && e.target.getAttribute('data-s');
       if (sc) { setScope(sc); return; }
+      if (row && row.getAttribute('data-impblok')) { MT.blok.pick(); return; }
+      if (row && row.classList.contains('nf')) return;
       if (row && row.getAttribute('data-blk') != null) {
         var bi = blkRes[+row.getAttribute('data-blk')];
         if (bi && MT.blok.fly(bi.i, MT.lintasan.map())) { panel = 'none'; renderPanel(true); }
