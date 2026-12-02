@@ -1,7 +1,8 @@
 /* My Trip - halaman Riwayat: daftar 30 hari, rincian per hari, hapus satu trip utuh, ekspor KML, info, impor PDF (tombol tersembunyi) */
 (function () {
   'use strict';
-  var MT = window.MT, $ = MT.$, key = MT.dayKey(Date.now()), view = 'month';
+  var MT = window.MT, $ = MT.$, key = MT.dayKey(Date.now()), view = 'month', openA = {}, dpOpen = false;
+  var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
   function todayKey() { return MT.dayKey(Date.now()); }
   function shift(k, n) { var a = k.split('-'), d = new Date(+a[0], +a[1] - 1, +a[2] + n); return MT.dayKey(d.getTime()); }
@@ -15,17 +16,33 @@
 
   function renderMonth() {
     return MT.P.listTrips().then(function (r) {
-      var by = {}, lim = shift(todayKey(), -29);
+      var by = {};
       (r.trips || []).forEach(function (t) {
         var k = MT.dayKey(t.t0);
-        if (k < lim) return;
         var o = by[k] || (by[k] = { n: 0, d: 0 }); o.n++; o.d += t.dist || 0;
       });
-      var days = Object.keys(by).sort().reverse(), h = '';
+      var days = Object.keys(by).sort().reverse(), tk = todayKey(), ym0 = tk.slice(0, 7), y0 = tk.slice(0, 4);
+      var mon = {}, yr = {}, cur = '';
       days.forEach(function (k) {
-        h += '<div class="mrow" data-k="' + k + '"><b>' + MT.hdrDate(k) + '</b><span>' + by[k].n + ' trip · ' + MT.km(by[k].d) + ' km</span></div>';
+        var ym = k.slice(0, 7), y = k.slice(0, 4);
+        var row = '<div class="mrow" data-k="' + k + '"><b>' + MT.hdrDate(k) + '</b><span>' + by[k].n + ' trip · ' + MT.km(by[k].d) + ' km</span></div>';
+        if (ym >= ym0) { cur += row; return; }
+        var m = mon[ym] || (mon[ym] = { ym: ym, n: 0, d: 0, h: '' }); m.n += by[k].n; m.d += by[k].d; m.h += row;
+        var yy = yr[y] || (yr[y] = { n: 0, d: 0, ms: {} }); yy.n += by[k].n; yy.d += by[k].d; yy.ms[ym] = m;
       });
-      $('monthList').innerHTML = h || '<div class="empty">Belum ada trip dalam 30 hari terakhir.</div>';
+      function acc(id, title, n, d, body) {
+        return '<div class="acc' + (openA[id] ? ' open' : '') + '" data-a="' + id + '"><button class="accb"><b>' + title + '</b><span>' + n + ' trip · ' + MT.km(d) + ' km</span><i>▾</i></button><div class="accbody" style="display:' + (openA[id] ? 'block' : 'none') + '">' + body + '</div></div>';
+      }
+      function mname(ym) { return BULAN[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); }
+      var h = cur;
+      Object.keys(mon).sort().reverse().forEach(function (ym) { if (ym.slice(0, 4) === y0) h += acc('m' + ym, mname(ym), mon[ym].n, mon[ym].d, mon[ym].h); });
+      Object.keys(yr).sort().reverse().forEach(function (y) {
+        if (y === y0) return;
+        var b = '';
+        Object.keys(yr[y].ms).sort().reverse().forEach(function (ym) { var m = yr[y].ms[ym]; b += acc('m' + ym, mname(ym), m.n, m.d, m.h); });
+        h += acc('y' + y, y, yr[y].n, yr[y].d, b);
+      });
+      $('monthList').innerHTML = h || '<div class="empty">Belum ada trip.</div>';
     });
   }
 
@@ -55,6 +72,7 @@
   function renderInfo() {
     var pf = MT.profile || {}, p = MT.pdf.info();
     return Promise.all([MT.TC.size(), MT.P.listDeleted().catch(function () { return { trips: [] }; })]).then(function (r) {
+      renderBlok();
       var mb = (r[0] / 1048576).toFixed(0), del = (r[1].trips || []).length;
       $('info').innerHTML = kv('Nama panggilan', pf.panggilan || '-') + kv('Nama lengkap', pf.lengkap || '-') + kv('NIP', pf.nip || '-') + kv('Seri ponsel', pf.model || '-') + kv('ID perangkat', pf.androidId || '-') +
         kv('Cache peta satelit', mb + ' MB dari ' + Math.round(MT.TC.cap / 1048576) + ' MB') +
@@ -67,6 +85,10 @@
     var i = MT.blok && MT.blok.info(), el = $('blokInfo'); if (!el) return;
     el.textContent = i ? 'Master: ' + i.name + ' · ' + i.n + ' blok' + (i.tgl ? ' · diekspor ' + i.tgl : '') + (MT.blok.isOn() ? '' : ' · disembunyikan') : 'Belum ada data blok. Impor berkas .hzblok dari HZ Trip.';
     $('blokImp').textContent = i ? 'Ganti data blok' : 'Impor data blok';
+    var hp = !!(MT.pdf && MT.pdf.has && MT.pdf.has());
+    $('mapPdf').textContent = hp ? 'Ganti peta PDF' : 'Pasang peta PDF';
+    $('blokPdf').disabled = !hp;
+    $('dpSum').textContent = i ? i.n + ' blok' : (hp ? 'peta terpasang' : 'belum ada');
   }
 
   function refresh() { renderBlok(); return view === 'day' ? renderDay() : Promise.all([renderMonth(), renderInfo()]); }
@@ -147,7 +169,16 @@
   MT.initRiwayat = function () {
     setView('month');
     if (MT.blok) MT.blok.onChange(renderBlok);
+    $('dpBtn').onclick = function () { dpOpen = !dpOpen; $('dpBody').style.display = dpOpen ? 'block' : 'none'; $('dpAcc').classList.toggle('open', dpOpen); };
+    $('mapPdf').onclick = pickPdf;
+    $('titikImp').onclick = function () { $('kmlIn').value = ''; $('kmlIn').click(); };
     $('monthList').onclick = function (e) {
+      var ab = e.target.closest && e.target.closest('.accb');
+      if (ab) {
+        var box = ab.parentNode, id = box.getAttribute('data-a'), op = !box.classList.contains('open');
+        openA[id] = op; box.classList.toggle('open', op); box.querySelector('.accbody').style.display = op ? 'block' : 'none';
+        return;
+      }
       var r = e.target.closest && e.target.closest('.mrow');
       if (!r) return;
       key = r.getAttribute('data-k'); setView('day'); renderDay();

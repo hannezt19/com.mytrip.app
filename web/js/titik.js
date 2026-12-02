@@ -449,6 +449,7 @@
   }
   function renderPanel(rebuild) {
     var p = $('markPanel');
+    if (panel !== 'list') p.style.bottom = '';
     if (panel === 'none' || aim.on) { p.classList.remove('on'); return; }
     p.classList.add('on');
     if (panel === 'list') {
@@ -639,7 +640,6 @@
     MT.tools.add({ id: 'ukur', o: 20, label: 'Ukur', icon: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>', run: function () { if (!aim.on) aimOpen(); MT.toast('Ketuk + dua kali atau lebih untuk mengukur jarak', 4000); } });
     MT.tools.add({ id: 'cam', o: 30, label: 'Kamera', icon: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', run: camTap });
     MT.tools.add({ id: 'list', o: 40, label: 'Daftar titik', icon: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', run: openList });
-    MT.tools.add({ id: 'impt', o: 90, label: 'Impor titik', icon: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', run: function () { $('kmlIn').value = ''; $('kmlIn').click(); } });
     $('bMark').onclick = function () { if (typeof MT.lintasan.closeTools === 'function') MT.lintasan.closeTools(); if (aim.on) aimClose(); else aimOpen(); };
     $('aimX').onclick = aimClose;
     $('aimPlus').onclick = aimPlus;
@@ -679,6 +679,22 @@
         if (i >= 0 && n >= 0 && n < view.length) select(view[n].id, true);
       }
     };
+    // panel pencarian naik di atas keyboard (mode keyboard Android berbeda-beda, jadi diukur)
+    var fullH = window.innerHeight, kbT = [];
+    function kbMeasure() {
+      var q = $('mkQ'), pn = $('markPanel');
+      if (!q || document.activeElement !== q) { pn.style.bottom = ''; return; }
+      var vv = window.visualViewport, ih = window.innerHeight, vh = vv ? vv.height + vv.offsetTop : ih, lift;
+      if (fullH - ih > 100) lift = 0;                 // tampilan sudah mengecil mengikuti keyboard
+      else if (ih - vh > 100) lift = Math.round(ih - vh); // keyboard menutupi tampilan
+      else lift = Math.round(fullH * 0.42);           // tidak terdeteksi: perkiraan
+      pn.style.bottom = 'calc(.75rem + ' + lift + 'px)';
+    }
+    function kbSoon() { kbT.forEach(clearTimeout); kbT = [0, 120, 350, 800].map(function (ms) { return setTimeout(kbMeasure, ms); }); }
+    window.addEventListener('resize', function () { var a = document.activeElement; if (!a || a.id !== 'mkQ') fullH = Math.max(fullH, window.innerHeight); kbMeasure(); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', kbMeasure);
+    $('markPanel').addEventListener('focusin', function (e) { if (e.target.id === 'mkQ') kbSoon(); });
+    $('markPanel').addEventListener('focusout', function (e) { if (e.target.id === 'mkQ') setTimeout(kbMeasure, 80); });
     $('markPanel').oninput = function (e) { if (e.target.id === 'mkQ') { query = e.target.value; var r = $('mkRows'); if (r) r.innerHTML = rowsHtml(); } };
     $('kmlIn').onchange = function () {
       var f = this.files && this.files[0]; if (!f) return;

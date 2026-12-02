@@ -385,7 +385,6 @@
   dbGet().then(function (v) { if (v && v.blocks && !D) { D = v; changed(); } }).catch(function () {});
   MT.initBlok = function () {
     MT.tools.add({ id: 'blok', o: 70, label: 'Blok', icon: '<path d="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z"/>', on: function () { return !!D && on; }, run: MT.blok.toggle });
-    MT.tools.add({ id: 'impblok', o: 80, label: 'Impor blok', icon: '<path d="M12 3v11M8 10l4 4 4-4M4 17v3h16v-3"/>', run: pick });
     var b = $('blokImp'); if (b) b.onclick = pick;
   };
 })();
