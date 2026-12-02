@@ -65,8 +65,15 @@ button,input,select{font-family:inherit;color:inherit}
 #map{position:absolute;inset:0;background:#0F1519}
 .leaflet-container{background:#0F1519;font-family:var(--sans)}
 .leaflet-control-attribution{font-size:.625rem}
-#chips{position:absolute;z-index:500;left:0;right:0;top:.5rem;display:flex;gap:.5rem;padding:0 .625rem;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
-#chips::-webkit-scrollbar{display:none}
+#chips{position:absolute;z-index:500;left:.625rem;top:.5rem;max-width:calc(100% - 1.25rem);display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;pointer-events:none}
+#chips>*{pointer-events:auto}
+.tripbtn{height:2.75rem;padding:0 1rem;border-radius:.75rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);font-weight:700;font-size:1rem;display:flex;align-items:center;gap:.4rem;cursor:pointer;white-space:nowrap}
+.tripbtn.open{background:#fff;color:#000}
+.tripbtn b{font-weight:800}
+.tripbtn .rd{width:.625rem;height:.625rem;border-radius:50%;background:var(--r);animation:bl 1.2s infinite}
+.tripbtn .ar{font-size:.8rem}
+.tripacc{display:none;flex-direction:column;align-items:flex-start;gap:.5rem;max-height:46vh;overflow-y:auto;touch-action:pan-y}
+.tripacc.on{display:flex}
 .chip{flex:0 0 auto;height:2.75rem;padding:0 1rem;border-radius:.75rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);font-weight:700;font-size:1rem;display:flex;align-items:center;gap:.4rem;cursor:pointer;white-space:nowrap}
 .chip.on{background:#fff;color:#000}
 .chip.live i{width:.625rem;height:.625rem;border-radius:50%;background:var(--r);animation:bl 1.2s infinite}
@@ -75,11 +82,16 @@ button,input,select{font-family:inherit;color:inherit}
 #mapChip{position:absolute;z-index:500;left:.625rem;bottom:1.75rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:1rem;padding:.5rem .875rem;font-size:1rem;font-weight:700}
 #mstack{position:absolute;z-index:510;right:.625rem;bottom:.75rem;display:flex;flex-direction:column;align-items:center;gap:1rem}
 .mbtn{width:3.5rem;height:3.5rem;border-radius:.75rem;background:#000;color:#fff;border:3px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28),0 .25rem .75rem rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.125rem;font-weight:800;font-size:.8125rem;cursor:pointer;padding:0}
+.mbtn.on{background:#fff;color:#000;border-color:#000}
 .mbtn.big{width:4.25rem;height:4rem;font-size:1.25rem;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 4px #000}
 .mbtn.big.on{background:#fff;color:#000;text-shadow:none;border-color:#000}
-#toolSheet{position:absolute;z-index:530;right:5.5rem;bottom:.75rem;display:none;flex-direction:column;gap:.75rem}
-#toolSheet.on{display:flex}
-#toolSheet .btn{height:3.5rem;border-radius:.75rem;padding:0 1.25rem;font-size:1.125rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);white-space:nowrap}
+#toolSheet{position:absolute;z-index:550;right:5.5rem;bottom:.75rem;width:17.5rem;max-width:calc(100% - 6.4rem);max-height:72%;overflow-y:auto;display:none;background:rgba(0,0,0,.94);border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28),0 .25rem .75rem rgba(0,0,0,.5);border-radius:1rem;padding:.625rem;touch-action:pan-y}
+#toolSheet.on{display:block}
+.tph{font-size:.75rem;font-weight:800;letter-spacing:.1em;color:#9fb0b8;text-transform:uppercase;margin:0 .125rem .5rem}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.tt{min-height:4.25rem;border-radius:.75rem;border:1px solid #444;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;padding:.3rem .2rem;font-size:.75rem;font-weight:700;line-height:1.1;text-align:center;cursor:pointer}
+.tt svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tt.st{border-color:#4DA3FF;color:#4DA3FF;background:rgba(77,163,255,.14)}
 #pbBar{position:absolute;z-index:525;left:.625rem;right:5.6rem;bottom:1.75rem;background:#000;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:1rem;padding:.625rem;display:none}
 #pbBar.on{display:block}
 #pbBar .pbr{display:flex;gap:.5rem;align-items:center;margin-top:.375rem}
@@ -142,13 +154,9 @@ button,input,select{font-family:inherit;color:inherit}
 
 /* titik tanda */
 #bMark{display:flex}
-#v-map.tm #accPill{top:7.4rem}
-#markBar{position:absolute;z-index:505;left:.625rem;top:3.9rem;display:none;gap:.5rem;align-items:center}
-#v-map.tm #markBar{display:flex}
 .seg{display:flex;background:#000;border:2px solid #000;border-radius:.75rem;box-shadow:0 0 0 1px rgba(255,255,255,.28);overflow:hidden}
 .seg button{height:2.75rem;padding:0 1rem;border:0;background:#000;color:#fff;font-weight:700;font-size:1rem;cursor:pointer}
 .seg button.on{background:#fff;color:#000}
-#markBar .btn{background:#000;color:#fff;border:2px solid #000;border-radius:.75rem;box-shadow:0 0 0 1px rgba(255,255,255,.28);height:2.9rem}
 #markCard,#markPanel{position:absolute;z-index:540;left:.625rem;right:5.6rem;bottom:.75rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:.875rem;padding:.75rem;display:none}
 #markCard.on,#markPanel.on{display:block}
 #markCard{bottom:6.4rem}
@@ -157,6 +165,9 @@ button,input,select{font-family:inherit;color:inherit}
 #markCard .row{margin-top:.625rem}
 #markCard .row .btn,#markPanel .btn{background:#222;color:#fff;border-color:#555;border-radius:.75rem}
 #markPanel .srow{display:flex;gap:.5rem}
+#markPanel .srow2{margin-top:.5rem}
+#markPanel .seg{display:inline-flex;box-shadow:0 0 0 1px #555}
+#markPanel .seg button{height:2.5rem}
 #markPanel input[type=search]{flex:1;min-width:0;height:2.75rem;border-radius:.75rem;border:1px solid #555;background:#111;color:#fff;padding:0 .75rem;font-size:1rem}
 #mkRows{max-height:15.5rem;overflow-y:auto;margin-top:.5rem;touch-action:pan-y}
 .mkrow{padding:.5rem .25rem;border-bottom:1px solid #333;min-height:3rem;cursor:pointer}
@@ -169,7 +180,7 @@ button,input,select{font-family:inherit;color:inherit}
 .pin{pointer-events:auto}
 .pin .pw{width:96px;text-align:center}
 .pin .pw svg{display:block;margin:0 auto}
-.pin .plb{font-weight:800;font-size:12px;line-height:1.1;color:#000;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;margin-top:1px;white-space:nowrap}
+.pin .plb{font-weight:800;font-size:11px;line-height:1.1;color:#000;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;margin-top:1px;white-space:nowrap}
 #markPanel input[type=search]::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
 
 #verBar{flex-shrink:0;text-align:center;font-size:.6875rem;line-height:1.25;color:var(--mu,#8a8f98);opacity:.75;padding:.25rem 0 .125rem;display:none;user-select:none;-webkit-user-select:none}

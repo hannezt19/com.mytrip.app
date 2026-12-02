@@ -31,9 +31,11 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
       <div id="monthView">
         <div class="h2" style="margin-top:.5rem">30 HARI TERAKHIR</div>
         <div id="monthList"></div>
+        <div class="h2">DATA BLOK</div>
+        <div class="card" id="blokCard" style="margin-top:0"><div class="muted" id="blokInfo">Belum ada data blok.</div><button class="btn" id="blokImp" style="width:100%;margin-top:.625rem">Impor data blok</button></div>
         <div class="h2">INFO</div>
         <div class="card" id="info" style="margin-top:0"></div>
-        <div class="muted" style="margin:.75rem 0 0;text-align:center">My Trip · Versi 0.3.4</div>
+        <div class="muted" style="margin:.75rem 0 0;text-align:center">My Trip · Versi 0.3.5</div>
       </div>
       <div id="dayView" style="display:none">
         <div class="row" style="margin-top:.5rem">
@@ -90,10 +92,6 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
         <div class="pbr"><button class="btn pri" id="pbPlay" aria-label="Putar atau jeda">▶</button><input type="range" id="pbSl" min="0" max="1000" value="0" aria-label="Posisi putar"><button class="btn" id="pbX">Tutup</button></div>
         <div class="pbr"><button class="btn sm" data-m="1">×1</button><button class="btn sm" data-m="10">×10</button><button class="btn sm" data-m="60">×60</button></div>
       </div>
-      <div id="markBar">
-        <div class="seg" id="mkScope"><button data-s="day" class="on">Hari</button><button data-s="all">Semua</button></div>
-        <button class="btn" id="mkList">Daftar</button>
-      </div>
       <div id="aim" aria-hidden="true"><i></i></div>
       <div id="aimXY" role="button"><span id="aimTxt"></span><small id="aimCnt"></small></div>
       <div id="aimTot"></div>
@@ -105,13 +103,9 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
       </div>
       <div id="markCard"></div>
       <div id="markPanel"></div>
-      <div id="toolSheet">
-        <button class="btn pri" id="tPlay">▶ Putar ulang</button>
-        <button class="btn pri" id="tFit">⤢ Lihat semua</button>
-        <button class="btn pri" id="tMark">⌖ Tandai: Mati</button>
-      </div>
+      <div id="toolSheet" role="dialog" aria-label="Alat peta"></div>
       <div id="mstack">
-        <button class="mbtn" id="bMark" aria-label="Tandai posisi saya"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 21s-6-5.7-6-10.5a6 6 0 0 1 12 0C18 15.3 12 21 12 21z"/><path d="M12 8v5M9.5 10.5h5"/></svg><span>Tandai</span></button>
+        <button class="mbtn" id="bMark" aria-pressed="false" aria-label="Tandai posisi saya"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 21s-6-5.7-6-10.5a6 6 0 0 1 12 0C18 15.3 12 21 12 21z"/><path d="M12 8v5M9.5 10.5h5"/></svg><span>Tandai</span></button>
         <button class="mbtn" id="bCam" aria-label="Kamera"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
         <button class="mbtn" id="bLoc" aria-label="Lokasi saya"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
         <button class="mbtn" id="bTool" aria-label="Alat peta"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Alat</span></button>
@@ -134,6 +128,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <input type="file" id="pdfIn" accept="application/pdf,.pdf" style="display:none">
 <input type="file" id="camIn" accept="image/*" capture="environment" style="display:none">
 <input type="file" id="kmlIn" style="display:none">
+<input type="file" id="blokIn" style="display:none">
 
 <!-- Data diri: wajib diisi sebelum aplikasi bisa dipakai -->
 <div id="gate">
@@ -164,6 +159,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <script src="js/riwayat.js"></script>
 <script src="js/kode.js"></script>
 <script src="js/titik.js"></script>
+<script src="js/blok.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
