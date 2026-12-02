@@ -225,3 +225,12 @@ button,input,select{font-family:inherit;color:inherit}
 .mkrow .dot.y{background:#F5C518}.mkrow .dot.r{background:#FF5B50}.mkrow .dot.b{background:#3B82F6}.mkrow .dot.f{background:#FF5B50;box-shadow:0 0 0 2px #fff}
 .mkrow.go{background:#12263d}
 #v-map.aim #mapChip,#v-map.aim #chips{display:none}
+
+.bpf>div{max-height:88vh;overflow-y:auto}
+.bpf .lyl{max-height:30vh;overflow-y:auto;border:1px solid var(--line);border-radius:.75rem;margin:.25rem 0 .625rem}
+.bpf .lyl label{display:flex;gap:.5rem;align-items:flex-start;padding:.5rem .625rem;font-size:.9375rem;border-bottom:1px solid var(--line)}
+.bpf .lyl label:last-child{border-bottom:0}
+.bpf .lyl small{color:var(--tx2);display:block}
+.bpf .lyp{display:block;max-width:100%;margin:0 auto .5rem;background:#fff;border-radius:.5rem}
+.bpf .rvs{margin:.5rem 0;font-size:.9375rem;line-height:1.6}
+.bpf .row{display:flex;gap:.5rem}
