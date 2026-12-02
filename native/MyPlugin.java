@@ -343,6 +343,66 @@ public class MyPlugin extends Plugin {
     }
 
     // ---- Pilih PDF peta: pemilih berkas bawaan Android, dibuka di folder Download ----
+    /** Pindahkan PDF pilihan (cache) jadi salinan peta baru di penyimpanan aplikasi; dipakai membaca nomor blok. */
+    @PluginMethod
+    public void keepPdf(PluginCall call) {
+        try {
+            File src = new File(getContext().getCacheDir(), "MyTrip/pick.pdf");
+            File dir = new File(getContext().getFilesDir(), "MyTrip");
+            if (!dir.exists()) dir.mkdirs();
+            File dst = new File(dir, "map-new.pdf");
+            if (dst.exists()) dst.delete();
+            if (!src.exists()) { call.reject("PDF pilihan tidak ada"); return; }
+            if (!src.renameTo(dst)) {
+                InputStream in = new java.io.FileInputStream(src);
+                FileOutputStream out = new FileOutputStream(dst);
+                try {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    out.flush();
+                } finally {
+                    try { in.close(); } catch (Exception ignored) { }
+                    try { out.close(); } catch (Exception ignored) { }
+                }
+                src.delete();
+            }
+            JSObject r = new JSObject();
+            r.put("size", dst.length());
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("Salinan PDF gagal disimpan: " + e.getMessage());
+        }
+    }
+
+    /** Salinan baru menggantikan salinan lama (dipanggil setelah peta baru dipakai). */
+    @PluginMethod
+    public void commitPdf(PluginCall call) {
+        try {
+            File dir = new File(getContext().getFilesDir(), "MyTrip");
+            File nw = new File(dir, "map-new.pdf"), cur = new File(dir, "map.pdf");
+            if (nw.exists()) {
+                if (cur.exists()) cur.delete();
+                nw.renameTo(cur);
+            }
+            JSObject r = new JSObject();
+            r.put("has", cur.exists());
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("Gagal: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void pdfSource(PluginCall call) {
+        File cur = new File(new File(getContext().getFilesDir(), "MyTrip"), "map.pdf");
+        JSObject r = new JSObject();
+        r.put("has", cur.exists());
+        r.put("size", cur.exists() ? cur.length() : 0);
+        r.put("path", "MyTrip/map.pdf");
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void pickPdf(PluginCall call) {
         try {
