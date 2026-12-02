@@ -373,6 +373,8 @@
     replace: function (f, onProg, onCommit) { return importPdf(f, onProg, { replace: true, onCommit: onCommit }); },
     remove: function () { cur = null; return clearAll(); },
     layer: function () { return cur ? new (layerClass())(cur) : null; },
+    lib: loadLib,
+    geo: { readGeo: readGeo, geoAffine: geoAffine },
     bounds: function () { return cur ? bounds(cur) : null; }
   };
 })(window);

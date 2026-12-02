@@ -4,7 +4,7 @@
   'use strict';
   var MT = window.MT, $ = MT.$, DBN = 'mt_blok', KON = 'mt_blok_on';
   var D = null, on = MT.ls.get(KON) !== '0', cbs = [], map = null, cv = null, ctx = null, raf = 0, memOnly = false, hl = null, hlT = 0;
-  var MAXB = 6000, MAXP = 6000, TOL = 1, MINZ = 13, LABZ = 17;
+  var MAXB = 6000, MAXP = 6000, TOL = 1, MINZ = 13, LABZ = 16, NMAX = 10, OUTLINE = false, pdfMode = false; // hanya nomor blok yang tampil (garis hanya untuk hasil pencarian)
 
   // ---------- inflate (zip metode 8), tanpa pustaka ----------
   var LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
@@ -198,7 +198,7 @@
         if (r[k][0] < bb[0]) bb[0] = r[k][0]; if (r[k][1] < bb[1]) bb[1] = r[k][1];
         if (r[k][0] > bb[2]) bb[2] = r[k][0]; if (r[k][1] > bb[3]) bb[3] = r[k][1];
       }
-      var nm = String((b && (b.n != null ? b.n : b.name)) || '').replace(/\s+/g, '').slice(0, 7);
+      var nm = String((b && (b.n != null ? b.n : b.name)) || '').replace(/\s+/g, '').slice(0, NMAX);
       blocks.push({ n: nm, p: p, b: bb, c: labelPt(p, bb) });
     }
     if (!blocks.length) throw new Error('Tidak ada blok yang bisa dibaca di berkas ini');
@@ -237,35 +237,36 @@
     sizeCv(w, h);
     ctx.clearRect(0, 0, w, h);
     MT.blok.drawn = 0; MT.blok.labels = 0;
-    if (!D || !on) return;
+    if (!D) return;
     var z = map.getZoom();
     if (z < MINZ) return;
     var nw = map.containerPointToLatLng([0, 0]), se = map.containerPointToLatLng([w, h]);
-    var vn = nw.lat, vs = se.lat, vw = nw.lng, ve = se.lng, i, k;
-    ctx.beginPath();
-    var vis = [];
+    var vn = nw.lat, vs = se.lat, vw = nw.lng, ve = se.lng, i, k, vis = [];
     for (i = 0; i < D.blocks.length; i++) {
       var b = D.blocks[i], bb = b.b;
       if (bb[2] < vs || bb[0] > vn || bb[3] < vw || bb[1] > ve) continue;
-      var A = map.latLngToContainerPoint([bb[2], bb[1]]), B = map.latLngToContainerPoint([bb[0], bb[3]]);
-      if (Math.abs(B.x - A.x) < 3 && Math.abs(B.y - A.y) < 3) continue;
-      var p = b.p, s = map.latLngToContainerPoint([p[0], p[1]]);
-      ctx.moveTo(s.x, s.y);
-      for (k = 2; k < p.length; k += 2) { s = map.latLngToContainerPoint([p[k], p[k + 1]]); ctx.lineTo(s.x, s.y); }
-      ctx.closePath();
       vis.push(b);
     }
-    MT.blok.drawn = vis.length;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.2; ctx.stroke();
+    MT.blok.drawn = on ? vis.length : 0;
+    if (OUTLINE) {
+      ctx.beginPath();
+      vis.forEach(function (b) {
+        var p = b.p, s0 = map.latLngToContainerPoint([p[0], p[1]]), kk;
+        ctx.moveTo(s0.x, s0.y);
+        for (kk = 2; kk < p.length; kk += 2) { s0 = map.latLngToContainerPoint([p[kk], p[kk + 1]]); ctx.lineTo(s0.x, s0.y); }
+        ctx.closePath();
+      });
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
     if (hl) { // blok hasil pencarian: garis kuning tebal sementara
       var hp = hl.p, hs = map.latLngToContainerPoint([hp[0], hp[1]]);
       ctx.beginPath(); ctx.moveTo(hs.x, hs.y);
       for (k = 2; k < hp.length; k += 2) { hs = map.latLngToContainerPoint([hp[k], hp[k + 1]]); ctx.lineTo(hs.x, hs.y); }
       ctx.closePath(); ctx.strokeStyle = '#000'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#F5C518'; ctx.lineWidth = 3.5; ctx.stroke();
     }
-    if (z < LABZ) return;
+    if (!on || pdfMode || z < LABZ) return;
     var fs = z >= 19 ? 14 : (z >= 18 ? 13 : 12), rects = [];
     ctx.font = '700 ' + fs + 'px Barlow, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.fillStyle = '#000';
@@ -294,18 +295,27 @@
     var raw = (u8[0] === 0x50 && u8[1] === 0x4B) ? unzip(u8) : u8;
     return build(utf8(raw), u8.length);
   }
-  function importBytes(u8) {
-    var d;
-    try { d = read(u8); } catch (e) { MT.toast((e && e.message) || 'Berkas blok tidak bisa dibaca', 5000); return Promise.resolve(false); }
+  function confirmSave(d, size) {
     return new Promise(function (res) {
-      var msg = 'Master: ' + d.name + '\nJumlah blok: ' + d.n + (d.skip ? ' (' + d.skip + ' dilewati karena rusak)' : '') + (d.tgl ? '\nDiekspor: ' + d.tgl : '') + '\nUkuran berkas: ' + Math.max(1, Math.round(u8.length / 1024)) + ' KB';
+      var msg = 'Master: ' + d.name + '\nJumlah blok: ' + d.n + (d.skip ? ' (' + d.skip + ' dilewati karena rusak)' : '') + (d.tgl ? '\nDiekspor: ' + d.tgl : '') + (size ? '\nUkuran berkas: ' + Math.max(1, Math.round(size / 1024)) + ' KB' : '');
       if (D) msg += '\n\nData blok lama (' + D.name + ', ' + D.n + ' blok) akan diganti.';
-      MT.confirm('Impor data blok', msg, D ? 'Ganti' : 'Simpan', function () {
+      MT.confirm('Simpan data blok', msg, D ? 'Ganti' : 'Simpan', function () {
         D = d; on = true; MT.ls.set(KON, '1'); memOnly = false;
         dbPut(d).then(function () { MT.toast('Data blok tersimpan: ' + d.n + ' blok', 3500); }).catch(function () { memOnly = true; MT.toast('Data blok dipakai, tetapi tidak bisa disimpan permanen di ponsel ini', 6000); }).then(function () { changed(); res(true); });
         changed();
       }, false, function () { res(false); });
     });
+  }
+  function importBytes(u8) {
+    var d;
+    try { d = read(u8); } catch (e) { MT.toast((e && e.message) || 'Berkas blok tidak bisa dibaca', 5000); return Promise.resolve(false); }
+    return confirmSave(d, u8.length);
+  }
+  // dari objek {hzblok:1, master:{name}, blocks:[{name, pts:[[lat,lng],...]}]} (mis. hasil baca PDF)
+  function importObj(o) {
+    var d;
+    try { d = build(JSON.stringify(o), 0); } catch (e) { MT.toast((e && e.message) || 'Data blok tidak bisa dibaca', 5000); return Promise.resolve(false); }
+    return confirmSave(d, 0);
   }
   function pick() {
     var inp = $('blokIn'); if (!inp) return;
@@ -354,7 +364,9 @@
       schedule();
       return true;
     },
-    pick: pick, importBytes: importBytes, sniff: sniff, fromB64: fromB64,
+    pick: pick, importBytes: importBytes, importObj: importObj,
+    setPdfMode: function (v) { pdfMode = !!v; schedule(); },
+    nmax: NMAX, sniff: sniff, fromB64: fromB64,
     onChange: function (f) { cbs.push(f); },
     attach: function (m) {
       if (map === m) return;

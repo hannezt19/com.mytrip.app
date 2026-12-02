@@ -214,6 +214,7 @@
     if (on && !MT.pdf.has()) { MT.toast('Belum ada peta PDF. Pasang lewat Riwayat (tekan lama judul RIWAYAT).', 4500); return; }
     if (pdfLayer) { map.removeLayer(pdfLayer); pdfLayer = null; }
     pdfOn = on && MT.pdf.has();
+    if (MT.blok && MT.blok.setPdfMode) MT.blok.setPdfMode(pdfOn);
     if (pdfOn) pdfLayer = MT.pdf.layer().addTo(map);
     $('bPdf').classList.toggle('on', pdfOn);
     $('bPdf').setAttribute('aria-pressed', pdfOn ? 'true' : 'false');

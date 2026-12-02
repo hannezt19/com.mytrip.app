@@ -88,7 +88,6 @@
         }).catch(function () {
           return fsP.readFile({ path: r.path, directory: 'CACHE' }).then(function (d) { return fetch('data:application/pdf;base64,' + d.data).then(function (x) { return x.blob(); }); });
         }).then(function (blob) {
-          fsP.deleteFile({ path: r.path, directory: 'CACHE' }).catch(function () {});
           return new File([blob], r.name || 'peta.pdf', { type: 'application/pdf' });
         });
       }).catch(function (e) {
@@ -111,6 +110,7 @@
     if (!replace) {
       MT.busy(true, 'Memasang peta PDF', 'Jangan tutup aplikasi. Ini bisa beberapa menit.', 0);
       MT.pdf.import(f, function (p) { MT.busy(true, 'Memasang peta PDF', Math.round(p * 100) + '%', p); }).then(function () {
+        if (MT.pdfsrc) MT.pdfsrc.commit();
         MT.busy(false); MT.pdfBusy = false; MT.toast('Peta PDF terpasang', 3000); renderInfo(); MT.lintasan.pdfChanged();
       }).catch(function (e) {
         MT.busy(false); MT.pdfBusy = false; MT.toast(e && e.message || 'Gagal memasang peta PDF', 7000);
@@ -122,6 +122,7 @@
     chip('Menyiapkan peta baru 0%');
     MT.toast('Menyiapkan peta baru. Peta lama tetap dipakai sampai 80%.', 4500);
     MT.pdf.replace(f, function (p) { chip('Menyiapkan peta baru ' + Math.round(p * 100) + '%'); }, function () {
+      if (MT.pdfsrc) MT.pdfsrc.commit();
       MT.toast('Sekarang memakai peta baru: ' + f.name, 4500); renderInfo(); MT.lintasan.pdfChanged(true);
     }).then(function () {
       chip(''); MT.pdfBusy = false; renderInfo(); MT.lintasan.pdfChanged(true);
@@ -131,9 +132,11 @@
     });
   }
 
+  MT.choosePdf = chooseFile;
   function pickPdf() {
     if (MT.sheetOpen || MT.pdfBusy) { if (MT.pdfBusy) MT.toast('Peta PDF sedang diproses, tunggu sampai selesai', 3500); return; }
     chooseFile().then(function (f) {
+      if (f && MT.pdfsrc) MT.pdfsrc.save(f);
       if (!f) return;
       var old = MT.pdf.info();
       if (!old) { doImport(f, false); return; }

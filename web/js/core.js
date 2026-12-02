@@ -3,7 +3,7 @@
   'use strict';
   var MT = window.MT = {};
   var cap = window.Capacitor;
-  MT.version = '0.3.5';
+  MT.version = '0.3.6';
   document.addEventListener('DOMContentLoaded', function () { var v = document.getElementById('verTxt'); if (v) v.textContent = 'Versi ' + MT.version; });
   MT.native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
 
@@ -55,8 +55,9 @@
     MT.sheetOpen = true;
     document.body.appendChild(d);
   };
-  MT.busy = function (on, title, msg, pct) {
-    var b = $('busy');
+  MT.busy = function (on, title, msg, pct, onCancel) {
+    var b = $('busy'), x = $('busyX');
+    if (x) { x.style.display = on && onCancel ? 'block' : 'none'; x.onclick = on && onCancel ? onCancel : null; }
     if (!on) { b.classList.remove('on'); return; }
     b.classList.add('on');
     $('busyT').textContent = title || 'Memproses…';

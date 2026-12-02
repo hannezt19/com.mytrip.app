@@ -61,7 +61,7 @@
 
   window.mtBack = function () {
     if (MT.gateOpen) return true;
-    if ($('busy').classList.contains('on')) return true;
+    if ($('busy').classList.contains('on')) { var bx = $('busyX'); if (bx && bx.style.display !== 'none') bx.click(); return true; }
     var sh = document.querySelectorAll('.cfm');
     if (sh.length) { var top = sh[sh.length - 1], nb = top.querySelector('[data-n]'); if (nb) nb.click(); else { top.remove(); MT.sheetOpen = false; } return true; }
     if (MT.tab === 'map' && (MT.titik.backClose() || MT.lintasan.backClose())) return true;
@@ -73,7 +73,7 @@
   function start() {
     if (started) return; started = true;
     pager = $('pager');
-    MT.initSpido(); MT.initLintasan(); MT.initRiwayat(); MT.initTitik(); MT.initBlok();
+    MT.initSpido(); MT.initLintasan(); MT.initRiwayat(); MT.initTitik(); MT.initBlok(); if (MT.initBlokPdf) MT.initBlokPdf();
     attach($('v-riw')); attach($('v-home')); attach($('top'));
     document.addEventListener('click', function (e) { if (Date.now() < noClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
     $('nav').onclick = function (e) {
