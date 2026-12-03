@@ -244,3 +244,5 @@ button,input,select{font-family:inherit;color:inherit}
 .accbody{padding:0 0 .25rem .5rem;border-left:2px solid var(--line);margin-left:.5rem}
 .accbody .mrow{margin-top:.375rem}
 #mkRows{max-height:9.8rem}
+.acclab{background:none;border:0}
+.acclab span{display:block;text-align:center;background:#fff;color:#0b3fb3;border:2px solid #1E66FF;border-radius:.75rem;padding:.1rem .4rem;font-weight:800;font-size:.8125rem;line-height:1.3;white-space:nowrap;box-shadow:0 .125rem .375rem rgba(0,0,0,.35)}
