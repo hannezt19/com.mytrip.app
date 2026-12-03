@@ -7,7 +7,7 @@
   var list = [], del = [], gar = [], cnt = {}, peers = [];
   var map = null, grp = null;
   var scope = 'day', selId = null, panel = 'none', query = '', view = [];
-  var blkRes = [], fixer = null, camPending = false, camTimer = 0, camBusy = false;
+  var blkRes = [], fixer = null, camPending = false, camTimer = 0, camBusy = false, camNn = null, camT = 0, modeNote = '';
   var aim = { on: false, pts: [], lay: null, labs: [] };
 
   // ---------- penyimpanan ----------
@@ -228,8 +228,8 @@
   }
 
   // ---------- buat titik ----------
-  function newMark(fix, src, status) {
-    var pf = MT.profile || {}, t = Date.now();
+  function newMark(fix, src, status, t0) {
+    var pf = MT.profile || {}, t = t0 || Date.now();
     return {
       id: t + '-' + pf.nip, t: t, lat: fix.lat, lng: fix.lng, acc: Math.round(fix.acc || 0), own: true, panggilan: pf.panggilan || '', lengkap: pf.lengkap || '',
       nip: pf.nip || '', model: pf.model || '', dev: pf.androidId || '', src: src, nm: '', note: '', blok: (MT.blok && MT.blok.find(fix.lat, fix.lng)) || '', mock: false, flag: null, status: status, photo: null
@@ -239,32 +239,26 @@
   function limitMsg() { MT.toast('Batas ' + MAXDAY + ' titik hari ini sudah tercapai. Titik baru bisa dibuat besok.', 5000); }
 
   // ---------- kamera ----------
-  function camCancel() { camPending = false; clearTimeout(camTimer); fixStop(); camBusy = false; }
+  function camCancel() { camPending = false; clearTimeout(camTimer); fixStop(); camBusy = false; camNn = null; camT = 0; }
+  // Tombol kamera: kamera langsung terbuka, GPS mencari bersamaan. Waktu dan nomor titik = saat tombol ditekan.
   function camTap() {
     if (camBusy) return;
-    if (!nextNm()) { limitMsg(); return; }
-    camBusy = true;
+    var nn = nextNm();
+    if (!nn) { limitMsg(); return; }
+    camBusy = true; camNn = nn; camT = Date.now();
     MT.lintasan.map();
     MT.P.ensurePermissions().then(function (r) {
       if (!r || !r.granted) throw new Error('Izin lokasi diperlukan');
-      fixStart(); MT.lintasan.pill('Mencari GPS…');
-      return fixWait(6000, 20);
-    }).then(function (best) {
-      if (!best) { fixStop(); camBusy = false; MT.lintasan.pill('GPS belum dapat sinyal. Coba di tempat terbuka.', 4500); return; }
-      MT.lintasan.pill('Akurasi ±' + Math.round(best.acc) + ' m', 3000);
-      function go() {
-        camPending = true; camBusy = false; clearTimeout(camTimer); camTimer = setTimeout(camCancel, 180000);
-        if (MT.native && fsPlugin()) { // kamera langsung dari sisi native
-          MT.P.takePhoto().then(function (r) { return photoFromPath(r.path); }).catch(function (e) {
-            var msg = e && e.message || String(e);
-            camCancel();
-            if (!/batal|cancel/i.test(msg)) MT.toast('Kamera gagal: ' + msg, 5000);
-          });
-        } else { $('camIn').value = ''; $('camIn').click(); } // browser (uji)
-      }
-      if (best.acc > 50) MT.confirm('GPS lemah', 'Akurasi sekitar ±' + Math.round(best.acc) + ' m, lokasi titik kurang tepat.\n\nTetap lanjut memotret?', 'Lanjut', go, false, camCancel);
-      else go();
-    }).catch(function (e) { fixStop(); camBusy = false; MT.toast(e && e.message || 'Gagal membuka kamera', 4000); });
+      fixStart();
+      camPending = true; camBusy = false; clearTimeout(camTimer); camTimer = setTimeout(camCancel, 180000);
+      if (MT.native && fsPlugin()) { // kamera langsung dari sisi native
+        MT.P.takePhoto().then(function (r2) { return onPhoto(null, r2.path); }).catch(function (e) {
+          var msg = e && e.message || String(e);
+          camCancel();
+          if (!/batal|cancel/i.test(msg)) MT.toast('Kamera gagal: ' + msg, 5000);
+        });
+      } else { $('camIn').value = ''; $('camIn').click(); } // browser (uji)
+    }).catch(function (e) { camCancel(); MT.toast(e && e.message || 'Gagal membuka kamera', 4000); });
   }
   // watermark kiri bawah: "mytrip v<versi> | NIP <nip>" dengan font khas yang dikemas di aplikasi
   function watermark(cv) {
@@ -304,38 +298,102 @@
       return P.Filesystem.readFile({ path: path, directory: 'CACHE' }).then(function (r) { return fetch('data:image/jpeg;base64,' + r.data).then(function (x) { return x.blob(); }); });
     });
   }
-  // foto kamera (besar) diperkecil dulu di sisi native, jadi hanya berkas kecil yang masuk ke WebView
-  function photoFromPath(path) {
+  // ---- stempel watermark: gambar "mytrip v<versi> | NIP <nip>" dibuat sekali (font khas), disimpan, lalu ditempel oleh Java ----
+  var stampMeta = null;
+  function ensureStamp() {
+    var P = fsPlugin();
+    if (!P) return Promise.reject(new Error('Penyimpanan tidak tersedia'));
+    var nip = (MT.profile && MT.profile.nip) || '', text = 'mytrip v' + MT.version + (nip ? ' | NIP ' + nip : '');
+    if (!stampMeta) { try { stampMeta = JSON.parse(localStorage.getItem('mt_stamp') || 'null'); } catch (e) { stampMeta = null; } }
+    if (stampMeta && stampMeta.key === text) return Promise.resolve(stampMeta);
+    return wmReady().then(function () {
+      var fs0 = 64, mg = Math.ceil(fs0 * 0.2) + 2, cv = document.createElement('canvas'), ctx = cv.getContext('2d'), font = '700 ' + fs0 + 'px MTWM, "Courier New", monospace';
+      ctx.font = font;
+      cv.width = Math.ceil(ctx.measureText(text).width) + mg * 2; cv.height = Math.ceil(fs0 * 1.5);
+      ctx = cv.getContext('2d'); ctx.font = font; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fs0 * 0.2);
+      ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = 'rgba(255,255,255,.93)';
+      var sy = Math.round(fs0 * 1.15);
+      ctx.strokeText(text, mg, sy); ctx.fillText(text, mg, sy);
+      return new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('Stempel gagal dibuat')); }, 'image/png'); }).then(b64).then(function (d) {
+        return P.Filesystem.writeFile({ path: 'MyTrip/stamp.png', data: d, directory: 'DATA', recursive: true });
+      }).then(function () {
+        stampMeta = { key: text, path: 'MyTrip/stamp.png', sx: mg, sy: sy, sfs: fs0 };
+        try { localStorage.setItem('mt_stamp', JSON.stringify(stampMeta)); } catch (e) {}
+        return stampMeta;
+      });
+    });
+  }
+  // jalur cepat: satu panggilan Java (perkecil + putar + tempel stempel + simpan JPEG final)
+  function fastPhoto(path, base) {
+    return ensureStamp().then(function (st) {
+      return MT.P.shrinkPhoto({ path: path, max: 1280, q: 70, out: 'MyTrip/' + base + '.jpg', stamp: st.path, sx: st.sx, sy: st.sy, sfs: st.sfs });
+    }).then(function (r) {
+      if (!r || !r.path || !r.stamped) throw new Error('hasil Java tidak lengkap');
+      return r.path;
+    });
+  }
+  // jalur lama (cadangan): perkecil di Java tanpa stempel, watermark + JPEG di WebView
+  function slowPhoto(path, base) {
     var P = fsPlugin(), tmp = null;
     var pre = (MT.P.shrinkPhoto ? MT.P.shrinkPhoto({ path: path, max: 1280 }).then(function (r) { tmp = r && r.path; return tmp || path; }) : Promise.resolve(path)).catch(function () { tmp = null; return path; });
     return pre.then(readCache).then(function (blob) {
-      P.Filesystem.deleteFile({ path: path, directory: 'CACHE' }).catch(function () {});
+      return shrink(blob);
+    }).then(function (blob) {
+      return b64(blob).then(function (d) {
+        var out = 'MyTrip/' + base + '.jpg';
+        return P.Filesystem.writeFile({ path: out, data: d, directory: 'CACHE', recursive: true }).then(function () { return out; });
+      });
+    }).then(function (out) {
       if (tmp && tmp !== path) P.Filesystem.deleteFile({ path: tmp, directory: 'CACHE' }).catch(function () {});
-      onPhoto(blob);
+      return out;
     });
   }
-  function onPhoto(file) {
-    camPending = false; clearTimeout(camTimer);
-    var best = fixer && fixer.best, mock = !!(fixer && fixer.mock); fixStop(); camBusy = false;
-    if (!file) return;
-    if (!best) { MT.toast('Lokasi belum didapat, foto dibatalkan', 4000); return; }
-    var nn = nextNm();
-    if (!nn) { limitMsg(); return; }
+  // lokasi di ujung: GPS sudah mencari sejak tombol ditekan. Bila akurasi belum ≤20 m, tunggu paling lama 2 detik; belum ada fix sama sekali: 6 detik
+  function finalFix() {
+    var b = fixer && fixer.best;
+    if (b && b.acc <= 20) return Promise.resolve(b);
+    MT.busy(true, 'Menunggu GPS', '', 0.9);
+    return fixWait(b ? 2000 : 6000, 20);
+  }
+  function onPhoto(file, path) {
+    camPending = false; clearTimeout(camTimer); camBusy = false;
+    if (!file && !path) { camCancel(); return; }
+    var nn = camNn || nextNm(), tPress = camT || Date.now(), P = fsPlugin();
+    camNn = null; camT = 0;
+    if (!nn) { fixStop(); limitMsg(); return; }
+    var nip = (MT.profile && MT.profile.nip) || '', base = nn.nm.replace(/\./g, '-') + '-' + nip;
     MT.busy(true, 'Memproses foto', '', 0.4);
-    var m = newMark(best, 'kamera', 'belum'); m.nm = nn.nm; m.mock = mock; if (mock) m.flag = 'palsu';
-    shrink(file).then(function (blob) {
-      var P = fsPlugin();
-      if (!P) return null;
-      return b64(blob).then(function (d) {
-        var path = 'MyTrip/' + fileBase(m) + '.jpg';
-        return P.Filesystem.writeFile({ path: path, data: d, directory: 'CACHE', recursive: true }).then(function () { m.photo = path; });
+    var mode = 'slow', why = '';
+    var job;
+    if (path && P) {
+      job = fastPhoto(path, base).then(function (out) { mode = 'fast'; return out; }, function (e) {
+        why = (e && e.message || String(e)).slice(0, 80);
+        return slowPhoto(path, base);
+      }).then(function (out) {
+        P.Filesystem.deleteFile({ path: path, directory: 'CACHE' }).catch(function () {});
+        return out;
       });
-    }).then(function () {
-      MT.busy(false);
-      commitNm(nn.n); addMark(m); scopeFor(m); render();
-      if (mock) MT.toast('Lokasi palsu terdeteksi pada titik ini', 4500);
-      doShare(m, true);
-    }).catch(function (e) { MT.busy(false); MT.toast('Foto gagal diproses: ' + (e && e.message || e), 4500); });
+    } else {
+      job = shrink(file).then(function (blob) { // browser (uji)
+        if (!P) return null;
+        return b64(blob).then(function (d) {
+          var out = 'MyTrip/' + base + '.jpg';
+          return P.Filesystem.writeFile({ path: out, data: d, directory: 'CACHE', recursive: true }).then(function () { return out; });
+        });
+      });
+    }
+    return job.then(function (photo) {
+      return finalFix().then(function (best) {
+        var mock = !!(fixer && fixer.mock); fixStop();
+        MT.busy(false);
+        if (!best) { MT.toast('Lokasi belum didapat, foto dibatalkan', 4000); return; }
+        var m = newMark(best, 'kamera', 'belum', tPress); m.nm = nn.nm; m.mock = mock; m.photo = photo; if (mock) m.flag = 'palsu';
+        commitNm(nn.n); addMark(m); scopeFor(m); render();
+        modeNote = path ? (mode === 'fast' ? 'fast' : 'slow' + (why ? ' (' + why + ')' : '')) : ''; // fast = jalur Java baru, slow = jalur lama; dibaca saat toast hasil kirim
+        if (mock) MT.toast('Lokasi palsu terdeteksi pada titik ini', 4500);
+        doShare(m, true);
+      });
+    }).catch(function (e) { fixStop(); MT.busy(false); MT.toast('Foto gagal diproses: ' + (e && e.message || e), 4500); });
   }
 
   // ---------- bagikan ----------
@@ -371,7 +429,7 @@
         return P.Share.share(opt);
       }).then(function () { sent(m, base); }).catch(function (e) {
         var msg = e && e.message || String(e);
-        if (/cancel/i.test(msg)) MT.toast('Belum dikirim. Buka titiknya lalu ketuk Kirim ulang.', 5000);
+        if (/cancel/i.test(msg)) MT.toast('Belum dikirim. Buka titiknya lalu ketuk Kirim ulang.' + modeTag(), 5000);
         else MT.toast('Gagal mengirim: ' + msg, 5000);
         gcAdd(kmlPath);
         if (m.status !== 'terkirim') m.status = 'belum';
@@ -379,12 +437,13 @@
       });
     });
   }
+  function modeTag() { var t = modeNote ? ' · ' + modeNote : ''; modeNote = ''; return t; }
   function sent(m, base) {
     m.status = 'terkirim';
     if (m.photo) { gcAdd(m.photo); m.photo = null; }
     gcAdd('MyTrip/' + base + '.kml');
     saveAll(); render();
-    MT.toast('Titik ' + lab(m) + ' terkirim', 3000);
+    MT.toast('Titik ' + lab(m) + ' terkirim' + modeTag(), 3500);
   }
 
   // ---------- tampilan pin ----------
@@ -660,7 +719,8 @@
     $('aimSave').onclick = saveSheet;
     $('aimXY').onclick = function () { if (map) { var c = map.getCenter(); copyText(ll6(c.lat, c.lng)); } };
     $('bCam').onclick = camTap;
-    $('camIn').onchange = function () { onPhoto(this.files && this.files[0]); };
+    $('camIn').onchange = function () { onPhoto(this.files && this.files[0], null); };
+    if (MT.native) setTimeout(function () { ensureStamp().catch(function () {}); }, 2500); // stempel disiapkan sebelum foto pertama
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) return;
       if (camPending && !MT.native) setTimeout(function () { if (camPending) camCancel(); }, 3500);
