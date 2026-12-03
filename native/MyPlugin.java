@@ -9,6 +9,8 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
@@ -381,9 +383,15 @@ public class MyPlugin extends Plugin {
     public void shrinkPhoto(PluginCall call) {
         String p = call.getString("path");
         int max = call.getInt("max", 1280);
+        int q = call.getInt("q", 85);
+        String outP = call.getString("out");
+        String stampP = call.getString("stamp");
+        Float sxF = call.getFloat("sx", 0f), syF = call.getFloat("sy", 0f), sfsF = call.getFloat("sfs", 64f);
         Bitmap b = null, r = null;
         try {
             if (p == null || !p.startsWith("MyTrip/") || p.contains("..")) { call.reject("Jalur tidak valid"); return; }
+            if (outP != null && (!outP.startsWith("MyTrip/") || outP.contains(".."))) { call.reject("Jalur keluaran tidak valid"); return; }
+            if (stampP != null && (!stampP.startsWith("MyTrip/") || stampP.contains(".."))) { call.reject("Jalur stempel tidak valid"); return; }
             File src = new File(getContext().getCacheDir(), p);
             if (!src.exists()) { call.reject("Foto tidak ada"); return; }
             BitmapFactory.Options o = new BitmapFactory.Options();
@@ -413,11 +421,35 @@ public class MyPlugin extends Plugin {
             float sc = Math.min(1f, (float) max / Math.max(b.getWidth(), b.getHeight()));
             if (sc < 1f) m.postScale(sc, sc);
             r = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
-            File dst = new File(src.getParentFile(), "s-" + System.currentTimeMillis() + ".jpg");
+            boolean stamped = false;
+            if (stampP != null) { // tempel stempel watermark (kiri bawah), ukuran 3% sisi terpanjang seperti jalur lama
+                File sf = new File(getContext().getFilesDir(), stampP);
+                Bitmap st = sf.exists() ? BitmapFactory.decodeFile(sf.getAbsolutePath()) : null;
+                if (st == null) { call.reject("Stempel tidak ada"); return; }
+                if (!r.isMutable()) {
+                    Bitmap t = r.copy(Bitmap.Config.ARGB_8888, true);
+                    if (t == null) { st.recycle(); call.reject("Memori tidak cukup"); return; }
+                    if (r != b) r.recycle();
+                    r = t;
+                }
+                float longSide = Math.max(r.getWidth(), r.getHeight());
+                float fs = Math.max(18f, Math.round(longSide * 0.03f)), pad = Math.round(fs * 0.6f), sc = fs / sfsF;
+                Matrix mm = new Matrix();
+                mm.postScale(sc, sc);
+                mm.postTranslate(pad - sxF * sc, (r.getHeight() - pad) - syF * sc);
+                Canvas cv = new Canvas(r);
+                cv.drawBitmap(st, mm, new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
+                st.recycle();
+                stamped = true;
+            }
+            File dst = outP != null ? new File(getContext().getCacheDir(), outP) : new File(src.getParentFile(), "s-" + System.currentTimeMillis() + ".jpg");
+            File dd = dst.getParentFile();
+            if (dd != null && !dd.exists()) dd.mkdirs();
             FileOutputStream out = new FileOutputStream(dst);
-            try { r.compress(Bitmap.CompressFormat.JPEG, 85, out); out.flush(); } finally { try { out.close(); } catch (Exception ignored) { } }
+            try { r.compress(Bitmap.CompressFormat.JPEG, q, out); out.flush(); } finally { try { out.close(); } catch (Exception ignored) { } }
             JSObject res = new JSObject();
-            res.put("path", "MyTrip/" + dst.getName());
+            res.put("path", outP != null ? outP : "MyTrip/" + dst.getName());
+            res.put("stamped", stamped);
             res.put("w", r.getWidth());
             res.put("h", r.getHeight());
             call.resolve(res);
