@@ -433,10 +433,10 @@ public class MyPlugin extends Plugin {
                     r = t;
                 }
                 float longSide = Math.max(r.getWidth(), r.getHeight());
-                float fs = Math.max(18f, Math.round(longSide * 0.03f)), pad = Math.round(fs * 0.6f), sc = fs / sfsF;
+                float fs = Math.max(18f, Math.round(longSide * 0.03f)), pad = Math.round(fs * 0.6f), stampSc = fs / sfsF;
                 Matrix mm = new Matrix();
-                mm.postScale(sc, sc);
-                mm.postTranslate(pad - sxF * sc, (r.getHeight() - pad) - syF * sc);
+                mm.postScale(stampSc, stampSc);
+                mm.postTranslate(pad - sxF * stampSc, (r.getHeight() - pad) - syF * stampSc);
                 Canvas cv = new Canvas(r);
                 cv.drawBitmap(st, mm, new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
                 st.recycle();
