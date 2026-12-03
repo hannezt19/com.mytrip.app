@@ -294,12 +294,24 @@
   function b64(blob) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.readAsDataURL(blob); }); }
   function fsPlugin() { var P = window.Capacitor && window.Capacitor.Plugins; return MT.native && P && P.Filesystem && P.Share ? P : null; }
 
+  // baca berkas cache sebagai Blob lewat alamat berkas (cepat); cadangan: base64 lewat jembatan
+  function readCache(path) {
+    var P = fsPlugin(), C = window.Capacitor;
+    return P.Filesystem.getUri({ path: path, directory: 'CACHE' }).then(function (u) {
+      return fetch(C.convertFileSrc(u.uri)).then(function (x) { if (!x.ok) throw new Error('baca'); return x.blob(); });
+    }).catch(function () {
+      return P.Filesystem.readFile({ path: path, directory: 'CACHE' }).then(function (r) { return fetch('data:image/jpeg;base64,' + r.data).then(function (x) { return x.blob(); }); });
+    });
+  }
+  // foto kamera (besar) diperkecil dulu di sisi native, jadi hanya berkas kecil yang masuk ke WebView
   function photoFromPath(path) {
-    var P = fsPlugin();
-    return P.Filesystem.readFile({ path: path, directory: 'CACHE' }).then(function (r) {
+    var P = fsPlugin(), tmp = null;
+    var pre = (MT.P.shrinkPhoto ? MT.P.shrinkPhoto({ path: path, max: 1280 }).then(function (r) { tmp = r && r.path; return tmp || path; }) : Promise.resolve(path)).catch(function () { tmp = null; return path; });
+    return pre.then(readCache).then(function (blob) {
       P.Filesystem.deleteFile({ path: path, directory: 'CACHE' }).catch(function () {});
-      return fetch('data:image/jpeg;base64,' + r.data).then(function (x) { return x.blob(); });
-    }).then(function (blob) { onPhoto(blob); });
+      if (tmp && tmp !== path) P.Filesystem.deleteFile({ path: tmp, directory: 'CACHE' }).catch(function () {});
+      onPhoto(blob);
+    });
   }
   function onPhoto(file) {
     camPending = false; clearTimeout(camTimer);
@@ -454,7 +466,7 @@
     p.classList.add('on');
     if (panel === 'list') {
       if (rebuild) {
-        p.innerHTML = '<div class="srow"><input type="search" id="mkQ" placeholder="Blok, nama, NIP, atau koordinat" autocomplete="off" value="' + esc(query) + '"><button class="btn" id="mkImp">Impor</button><button class="btn" id="mkX" aria-label="Tutup">✕</button></div><div class="srow2"><div class="seg" id="mkScope"><button data-s="day"' + (scope === 'day' ? ' class="on"' : '') + '>Hari</button><button data-s="all"' + (scope === 'all' ? ' class="on"' : '') + '>Semua</button></div></div><div id="mkRows"></div>';
+        p.innerHTML = '<div class="srow"><input type="search" id="mkQ" placeholder="Blok, nama, NIP, atau koordinat" autocomplete="off" value="' + esc(query) + '"><button class="btn" id="mkX" aria-label="Tutup">✕</button></div><div class="srow2"><div class="seg" id="mkScope"><button data-s="day"' + (scope === 'day' ? ' class="on"' : '') + '>Hari</button><button data-s="all"' + (scope === 'all' ? ' class="on"' : '') + '>Semua</button></div></div><div id="mkRows"></div>';
       }
       var r = $('mkRows'); if (r) r.innerHTML = rowsHtml();
     } else {
@@ -671,7 +683,6 @@
       }
       if (row) { select(row.getAttribute('data-id'), true); return; }
       if (id === 'mkX') { panel = 'none'; renderCard(); renderPanel(true); }
-      else if (id === 'mkImp') { $('kmlIn').value = ''; $('kmlIn').click(); }
       else if (id === 'mkExp') { panel = 'list'; renderCard(); renderPanel(true); }
       else if (id === 'mkUp' || id === 'mkDn') {
         var i = -1, k; for (k = 0; k < view.length; k++) if (view[k].id === selId) i = k;
