@@ -3,7 +3,7 @@
   'use strict';
   var MT = window.MT = {};
   var cap = window.Capacitor;
-  MT.version = '0.3.9';
+  MT.version = '0.3.10';
   document.addEventListener('DOMContentLoaded', function () { var v = document.getElementById('verTxt'); if (v) v.textContent = 'Versi ' + MT.version; });
   MT.native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
 

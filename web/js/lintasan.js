@@ -35,7 +35,9 @@
     MT.satLayer().addTo(map);
     grp = L.layerGroup().addTo(map);
     liveGrp = L.layerGroup().addTo(map);
-    map.on('dragstart', function () { follow = false; });
+    map.on('dragstart', function () { follow = false; stopFly(); });
+    map.on('moveend', function () { flying = false; });
+    map.getContainer().addEventListener('pointerdown', stopFly, true);
     map.on('click', function () { closeTools(); if (accOpen) { accOpen = false; renderChips(); } if (MT.titik && MT.titik.mapClick) MT.titik.mapClick(); });
     var pb0 = MT.pdf.bounds();
     if (pb0) map.fitBounds(pb0);
@@ -69,6 +71,20 @@
       else meDot.setLatLng(ll);
     }
     if (!lastLL || distM(lastLL, ll) >= 3) lastLL = ll;
+    // area ketuk besar (44 px) di atas titik/segitiga, tidak terlihat
+    if (!meHit) {
+      meHit = L.marker(ll, { icon: L.divIcon({ className: 'mehit', iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, zIndexOffset: 1200 }).addTo(map);
+      meHit.on('click', function (e) { if (L.DomEvent && L.DomEvent.stopPropagation) L.DomEvent.stopPropagation(e); dotTap(); });
+    } else meHit.setLatLng(ll);
+  }
+  // ketuk titik lokasi: tampilkan akurasi 8 detik (ketuk lagi: sembunyikan). Layar tidak bergerak, GPS tidak dinyalakan
+  function dotTap() {
+    if (locating) return;
+    if (accLab) { accHide(); return; }
+    var a = curFix, b = MT.lastFix;
+    var f = a && b ? (b.t > a.t ? b : a) : (a || b);
+    if (!f || !isFinite(f.acc)) return;
+    accShow(f); hideLater(REPEAT_LABEL);
   }
 
   // ---------- trip hari terpilih ----------
@@ -165,8 +181,8 @@
   }
   // ---- Lokasi saya (gaya Google Maps) ----
   // Ketuk scope: layar ditarik SEKALI ke perkiraan lokasi (zoom mengikuti akurasi). Selama mencari hanya titik dan label yang bergerak.
-  var LOC_MAX = 30000, ACC_LABEL = 15, ACC_STOP = 5, GRACE = 3000, REPEAT_LABEL = 5000;
-  var accCircle = null, accLab = null, labText = '', labT = 0, curFix = null, searchFix = null, gpsSeen = false, pullFirst = false, graceT = 0, labelMode = 'live', labelOff = false;
+  var LOC_MAX = 30000, ACC_LABEL = 15, ACC_STOP = 5, GRACE = 3000, REPEAT_LABEL = 8000, FLY_MAX = 3;
+  var flying = false, meHit = null, accCircle = null, accLab = null, labText = '', labT = 0, curFix = null, searchFix = null, gpsSeen = false, pullFirst = false, graceT = 0, labelMode = 'live', labelOff = false;
 
   function zoomForAcc(acc, lat) {
     var W = map.getSize().x || 390, mpp = 2 * Math.max(acc, 3) / (0.3 * W); // lingkaran akurasi = ±30% lebar layar
@@ -175,8 +191,14 @@
   }
   function pullTo(f) {
     if (!map || !f) return;
-    map.setView([f.lat, f.lng], zoomForAcc(f.acc, f.lat), { animate: true, duration: 0.5 });
+    var ll = [f.lat, f.lng], z = zoomForAcc(f.acc, f.lat), c = map.getCenter(), d = distM([c.lat, c.lng], ll), dz = Math.abs(z - map.getZoom());
+    flying = true;
+    if (typeof map.flyTo !== 'function' || (d < 30 && dz < 1)) { map.setView(ll, z, { animate: true, duration: 0.8 }); return; } // sangat dekat: zoom halus saja
+    // terbang: menjauh, meluncur, lalu mendekat. Lama menyesuaikan jarak (1 - 3 detik)
+    var dur = Math.min(FLY_MAX, Math.max(1, 0.9 + Math.log(1 + d / 100) / Math.LN10 * 0.8 + dz * 0.1));
+    map.flyTo(ll, z, { animate: true, duration: dur, easeLinearity: 0.25 });
   }
+  function stopFly() { if (flying && map) { flying = false; try { map.stop(); } catch (e) {} } }
   function accShow(f) {
     if (!map || !f) return;
     var ll = [f.lat, f.lng], txt = '±' + Math.round(f.acc) + ' m';
@@ -218,6 +240,7 @@
       addLivePt({ t: f.t, lat: f.lat, lng: f.lng, v: f.v });
     }
     if (follow && tri && !pb && MT.tab === 'map') map.panTo(ll, { animate: true });
+    if (accLab && !locating) accShow(f); // label hasil ketuk titik ikut bergerak selagi tampil
   }
   function onLoc(f) {
     if (!locating || !map || !f || !isFinite(f.acc)) return;
