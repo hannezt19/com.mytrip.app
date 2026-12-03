@@ -7,7 +7,7 @@
   var meDot = null, meTri = null, bearing = 0, lastLL = null, follow = true;
   var trips = [], pts = {}, selId = null, fitted = false, pendingDay = null, pendingId = null;
   var liveId = null, livePrev = null, liveRun = null, liveColor = null, liveT = 0;
-  var locating = false, locTimer = 0, pillT = 0, firstLoc = true, refineT = 0;
+  var locating = false, locTimer = 0, pillT = 0;
   var pb = null, accOpen = false;
 
   // daftar fitur panel Alat: modul lain menambah satu entri {id, o (urutan), label, icon (isi svg), run, on?}
@@ -163,13 +163,51 @@
     clearTimeout(pillT);
     if (ms) pillT = setTimeout(function () { p.style.display = 'none'; }, ms);
   }
+  // ---- Lokasi saya (gaya Google Maps) ----
+  // Ketuk scope: layar ditarik SEKALI ke perkiraan lokasi (zoom mengikuti akurasi). Selama mencari hanya titik dan label yang bergerak.
+  var LOC_MAX = 30000, ACC_LABEL = 15, ACC_STOP = 5, GRACE = 3000, REPEAT_LABEL = 5000;
+  var accCircle = null, accLab = null, labText = '', labT = 0, curFix = null, searchFix = null, gpsSeen = false, pullFirst = false, graceT = 0, labelMode = 'live', labelOff = false;
+
+  function zoomForAcc(acc, lat) {
+    var W = map.getSize().x || 390, mpp = 2 * Math.max(acc, 3) / (0.3 * W); // lingkaran akurasi = ±30% lebar layar
+    var z = Math.log(156543.03392 * Math.cos(lat * Math.PI / 180) / mpp) / Math.LN2;
+    return Math.max(12, Math.min(19, Math.round(z * 2) / 2));
+  }
+  function pullTo(f) {
+    if (!map || !f) return;
+    map.setView([f.lat, f.lng], zoomForAcc(f.acc, f.lat), { animate: true, duration: 0.5 });
+  }
+  function accShow(f) {
+    if (!map || !f) return;
+    var ll = [f.lat, f.lng], txt = '±' + Math.round(f.acc) + ' m';
+    if (!accCircle) accCircle = L.circle(ll, { radius: f.acc, color: '#1E66FF', weight: 1.5, opacity: 0.8, fillColor: '#1E66FF', fillOpacity: 0.12, interactive: false }).addTo(map);
+    else { accCircle.setLatLng(ll); accCircle.setRadius(f.acc); }
+    if (!accLab) accLab = L.marker(ll, { icon: labIcon(txt), interactive: false, keyboard: false, zIndexOffset: 1100 }).addTo(map);
+    else { accLab.setLatLng(ll); }
+    if (txt !== labText) { accLab.setIcon(labIcon(txt)); }
+    labText = txt;
+  }
+  function labIcon(t) { return L.divIcon({ className: 'acclab', iconSize: [84, 26], iconAnchor: [42, 40], html: '<span>' + t + '</span>' }); }
+  function accHide() {
+    clearTimeout(labT); clearTimeout(graceT);
+    if (accCircle && map) { map.removeLayer(accCircle); accCircle = null; }
+    if (accLab && map) { map.removeLayer(accLab); accLab = null; }
+    labText = '';
+  }
+  function hideLater(ms) { clearTimeout(labT); labT = setTimeout(accHide, ms); }
+
   function stopLocate(why) {
-    if (!locating) return;
-    locating = false; clearTimeout(locTimer); clearTimeout(refineT);
-    MT.P.locateStop().catch(function () {});
-    if (why === 'timeout') pill('GPS belum dapat sinyal. Coba di tempat terbuka.', 5000);
-    else if (why === 'ok') { clearTimeout(pillT); pillT = setTimeout(function () { $('accPill').style.display = 'none'; }, 4000); }
-    else $('accPill').style.display = 'none';
+    clearTimeout(locTimer);
+    var was = locating;
+    locating = false;
+    if (was) MT.P.locateStop().catch(function () {});
+    if (!was) { if (why === 'hide') { $('accPill').style.display = 'none'; accHide(); } return; }
+    if (why === 'timeout') {
+      if (curFix) pill('Akurasi terbaik ±' + Math.round(curFix.acc) + ' m. Ketuk scope untuk mencari lagi.', 5000);
+      else pill('GPS belum dapat sinyal. Coba di tempat terbuka.', 5000);
+      hideLater(GRACE);
+    } else if (why === 'ok') { $('accPill').style.display = 'none'; hideLater(GRACE); }
+    else { $('accPill').style.display = 'none'; accHide(); }
   }
   function onFix(f) {
     if (!map) return;
@@ -180,30 +218,44 @@
       addLivePt({ t: f.t, lat: f.lat, lng: f.lng, v: f.v });
     }
     if (follow && tri && !pb && MT.tab === 'map') map.panTo(ll, { animate: true });
-    if (locating) onLoc(f);
   }
   function onLoc(f) {
-    if (!locating || !map) return;
-    var ll = [f.lat, f.lng];
-    pill('Akurasi ±' + Math.round(f.acc) + ' m');
-    if (!MT.S.session) updateMe(ll, false);
-    if (firstLoc) {
-      firstLoc = false;
-      map.setView(ll, Math.max(map.getZoom(), 17));
-      refineT = setTimeout(function () { stopLocate('ok'); }, 20000);
-    } else if (follow) map.panTo(ll, { animate: true });
+    if (!locating || !map || !f || !isFinite(f.acc)) return;
+    var gps = !f.p || f.p === 'gps';
+    // fix jaringan hanya dipakai selagi belum ada fix GPS, dan hanya bila lebih baik
+    if (!gps && (gpsSeen || (searchFix && f.acc >= searchFix.acc))) return;
+    if (gps) gpsSeen = true;
+    curFix = searchFix = f;
+    $('accPill').style.display = 'none';
+    if (!MT.S.session) updateMe([f.lat, f.lng], false);
+    if (labelMode === 'live' ? !labelOff : !!accLab) accShow(f); // 'timed': label hanya diperbarui selagi masih tampil
+    if (pullFirst) { pullFirst = false; pullTo(f); }
+    if (labelMode === 'live' && !labelOff) {
+      if (f.acc < ACC_LABEL) { if (!graceT) graceT = setTimeout(function () { graceT = 0; labelOff = true; accHide(); }, GRACE); }
+      else { clearTimeout(graceT); graceT = 0; }
+    }
+    if (gps && f.acc <= ACC_STOP) stopLocate('ok');
   }
   function startLocate() {
-    ensureMap(); follow = true;
+    ensureMap();
+    if (locating) return; // pencarian masih berjalan: abaikan
     MT.P.ensurePermissions().then(function (r) {
       if (!r || !r.granted) { MT.toast('Izin lokasi diperlukan', 4000); return; }
-      if (locating) stopLocate('hide');
-      locating = true; firstLoc = true;
-      pill('Mencari GPS…');
-      clearTimeout(locTimer); locTimer = setTimeout(function () { stopLocate('timeout'); }, 90000);
-      if (MT.lastFix && MT.S.session) { onLoc(MT.lastFix); }
-      return MT.P.locateStart().then(function (g) {
-        if (g && g.gps === false) { stopLocate('hide'); pill('GPS ponsel mati. Nyalakan lokasi (GPS).', 5000); }
+      if (locating) return;
+      if (recording()) follow = true;
+      var known = curFix || (MT.lastFix && MT.S.session ? MT.lastFix : null);
+      locating = true; gpsSeen = false; pullFirst = false; searchFix = null; labelOff = false;
+      clearTimeout(graceT); graceT = 0; clearTimeout(labT);
+      labelMode = curFix ? 'timed' : 'live';
+      clearTimeout(locTimer); locTimer = setTimeout(function () { stopLocate('timeout'); }, LOC_MAX);
+      if (known) {
+        curFix = known; pullTo(known); accShow(known);
+        if (labelMode === 'timed') hideLater(REPEAT_LABEL);
+        else if (known.acc < ACC_LABEL) { graceT = setTimeout(function () { graceT = 0; labelOff = true; accHide(); }, GRACE); }
+      } else { pill('Mencari GPS…'); pullFirst = true; }
+      return MT.P.locateStart({ net: true }).then(function (g) {
+        if (g && g.gps === false) { stopLocate('hide'); pill('GPS ponsel mati. Nyalakan lokasi (GPS).', 5000); return; }
+        if (g && g.last && locating && !curFix) onLoc(g.last);
       });
     }).catch(function (e) { stopLocate('hide'); MT.toast('Gagal membaca lokasi: ' + (e && e.message || e), 4000); });
   }

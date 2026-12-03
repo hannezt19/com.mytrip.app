@@ -206,6 +206,7 @@
   // ---------- GPS untuk titik ----------
   function fixPush(f) {
     if (!fixer || !f || !isFinite(f.acc)) return;
+    if (f.p && f.p !== 'gps') return; // fix jaringan dari "Lokasi saya" tidak dipakai untuk titik
     if (f.mock === true) fixer.mock = true;
     if (!fixer.best || f.acc < fixer.best.acc) fixer.best = f;
   }
