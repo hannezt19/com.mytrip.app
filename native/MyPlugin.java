@@ -8,6 +8,10 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -340,6 +344,61 @@ public class MyPlugin extends Plugin {
             }
         }
         call.reject("Foto dibatalkan");
+    }
+
+    /** Perkecil foto kamera (sisi terpanjang maks 'max' px), putar sesuai EXIF, simpan JPEG kecil di cache. */
+    @PluginMethod
+    public void shrinkPhoto(PluginCall call) {
+        String p = call.getString("path");
+        int max = call.getInt("max", 1280);
+        Bitmap b = null, r = null;
+        try {
+            if (p == null || !p.startsWith("MyTrip/") || p.contains("..")) { call.reject("Jalur tidak valid"); return; }
+            File src = new File(getContext().getCacheDir(), p);
+            if (!src.exists()) { call.reject("Foto tidak ada"); return; }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(src.getAbsolutePath(), o);
+            int L = Math.max(o.outWidth, o.outHeight);
+            if (L <= 0) { call.reject("Foto tidak terbaca"); return; }
+            int ss = 1;
+            while (L / (ss * 2) >= max) ss *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = ss;
+            b = BitmapFactory.decodeFile(src.getAbsolutePath(), o);
+            if (b == null) { call.reject("Foto tidak terbaca"); return; }
+            int ori = ExifInterface.ORIENTATION_NORMAL;
+            try { ori = new ExifInterface(src.getAbsolutePath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL); } catch (Exception ignored) { }
+            Matrix m = new Matrix();
+            switch (ori) {
+                case ExifInterface.ORIENTATION_ROTATE_90: m.postRotate(90); break;
+                case ExifInterface.ORIENTATION_ROTATE_180: m.postRotate(180); break;
+                case ExifInterface.ORIENTATION_ROTATE_270: m.postRotate(270); break;
+                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: m.postScale(-1, 1); break;
+                case ExifInterface.ORIENTATION_FLIP_VERTICAL: m.postScale(1, -1); break;
+                case ExifInterface.ORIENTATION_TRANSPOSE: m.postRotate(90); m.postScale(-1, 1); break;
+                case ExifInterface.ORIENTATION_TRANSVERSE: m.postRotate(270); m.postScale(-1, 1); break;
+                default: break;
+            }
+            float sc = Math.min(1f, (float) max / Math.max(b.getWidth(), b.getHeight()));
+            if (sc < 1f) m.postScale(sc, sc);
+            r = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+            File dst = new File(src.getParentFile(), "s-" + System.currentTimeMillis() + ".jpg");
+            FileOutputStream out = new FileOutputStream(dst);
+            try { r.compress(Bitmap.CompressFormat.JPEG, 85, out); out.flush(); } finally { try { out.close(); } catch (Exception ignored) { } }
+            JSObject res = new JSObject();
+            res.put("path", "MyTrip/" + dst.getName());
+            res.put("w", r.getWidth());
+            res.put("h", r.getHeight());
+            call.resolve(res);
+        } catch (OutOfMemoryError e) {
+            call.reject("Memori tidak cukup untuk memperkecil foto");
+        } catch (Exception e) {
+            call.reject("Foto gagal diperkecil: " + e.getMessage());
+        } finally {
+            if (r != null && r != b) r.recycle();
+            if (b != null) b.recycle();
+        }
     }
 
     // ---- Pilih PDF peta: pemilih berkas bawaan Android, dibuka di folder Download ----
