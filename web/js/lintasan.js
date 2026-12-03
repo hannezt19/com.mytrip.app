@@ -36,7 +36,10 @@
     grp = L.layerGroup().addTo(map);
     liveGrp = L.layerGroup().addTo(map);
     map.on('dragstart', function () { follow = false; stopFly(); });
-    map.on('moveend', function () { flying = false; });
+    map.on('moveend', function () { flying = false; map._mtFly = false; });
+    map.on('zoom', function () { ringSize(map.getZoom(), false); });
+    map.on('zoomanim', function (e) { ringSize(e.zoom, true); });
+    map.on('zoomend', function () { ringSize(map.getZoom(), false); });
     map.getContainer().addEventListener('pointerdown', stopFly, true);
     map.on('click', function () { closeTools(); if (accOpen) { accOpen = false; renderChips(); } if (MT.titik && MT.titik.mapClick) MT.titik.mapClick(); });
     var pb0 = MT.pdf.bounds();
@@ -182,7 +185,7 @@
   // ---- Lokasi saya (gaya Google Maps) ----
   // Ketuk scope: layar ditarik SEKALI ke perkiraan lokasi (zoom mengikuti akurasi). Selama mencari hanya titik dan label yang bergerak.
   var LOC_MAX = 30000, ACC_LABEL = 15, ACC_STOP = 5, GRACE = 3000, REPEAT_LABEL = 8000, FLY_MAX = 3;
-  var flying = false, meHit = null, accCircle = null, accLab = null, labText = '', labT = 0, curFix = null, searchFix = null, gpsSeen = false, pullFirst = false, graceT = 0, labelMode = 'live', labelOff = false;
+  var flying = false, ringFix = null, meHit = null, accCircle = null, accLab = null, labText = '', labT = 0, curFix = null, searchFix = null, gpsSeen = false, pullFirst = false, graceT = 0, labelMode = 'live', labelOff = false;
 
   function zoomForAcc(acc, lat) {
     var W = map.getSize().x || 390, mpp = 2 * Math.max(acc, 3) / (0.3 * W); // lingkaran akurasi = ±30% lebar layar
@@ -192,22 +195,33 @@
   function pullTo(f) {
     if (!map || !f) return;
     var ll = [f.lat, f.lng], z = zoomForAcc(f.acc, f.lat), c = map.getCenter(), d = distM([c.lat, c.lng], ll), dz = Math.abs(z - map.getZoom());
-    flying = true;
+    flying = true; map._mtFly = true;
     if (typeof map.flyTo !== 'function' || (d < 30 && dz < 1)) { map.setView(ll, z, { animate: true, duration: 0.8 }); return; } // sangat dekat: zoom halus saja
     // terbang: menjauh, meluncur, lalu mendekat. Lama menyesuaikan jarak (1 - 3 detik)
     var dur = Math.min(FLY_MAX, Math.max(1, 0.9 + Math.log(1 + d / 100) / Math.LN10 * 0.8 + dz * 0.1));
     map.flyTo(ll, z, { animate: true, duration: dur, easeLinearity: 0.25 });
   }
-  function stopFly() { if (flying && map) { flying = false; try { map.stop(); } catch (e) {} } }
+  function stopFly() { if (flying && map) { flying = false; map._mtFly = false; try { map.stop(); } catch (e) {} } }
   function accShow(f) {
     if (!map || !f) return;
     var ll = [f.lat, f.lng], txt = '±' + Math.round(f.acc) + ' m';
-    if (!accCircle) accCircle = L.circle(ll, { radius: f.acc, color: '#1E66FF', weight: 1.5, opacity: 0.8, fillColor: '#1E66FF', fillOpacity: 0.12, interactive: false }).addTo(map);
-    else { accCircle.setLatLng(ll); accCircle.setRadius(f.acc); }
+    // lingkaran akurasi = elemen DOM yang ukurannya dihitung ulang tiap frame zoom (ikut animasi zoom/terbang)
+    ringFix = { acc: f.acc, lat: f.lat };
+    if (!accCircle) accCircle = L.marker(ll, { icon: L.divIcon({ className: 'accring-w', iconSize: [0, 0], html: '<div class="accring"></div>' }), interactive: false, keyboard: false, zIndexOffset: -200 }).addTo(map);
+    else accCircle.setLatLng(ll);
+    ringSize(map.getZoom(), false);
     if (!accLab) accLab = L.marker(ll, { icon: labIcon(txt), interactive: false, keyboard: false, zIndexOffset: 1100 }).addTo(map);
     else { accLab.setLatLng(ll); }
     if (txt !== labText) { accLab.setIcon(labIcon(txt)); }
     labText = txt;
+  }
+  function ringSize(zoom, anim) {
+    if (!accCircle || !ringFix || !accCircle.getElement) return;
+    var el = accCircle.getElement(), r = el && el.firstChild;
+    if (!r) return;
+    var mpp = 156543.03392 * Math.cos(ringFix.lat * Math.PI / 180) / Math.pow(2, zoom), d = Math.max(6, Math.min(6000, 2 * ringFix.acc / mpp));
+    r.classList.toggle('anim', !!anim);
+    r.style.width = r.style.height = d + 'px';
   }
   function labIcon(t) { return L.divIcon({ className: 'acclab', iconSize: [84, 26], iconAnchor: [42, 40], html: '<span>' + t + '</span>' }); }
   function accHide() {

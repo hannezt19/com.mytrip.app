@@ -375,7 +375,7 @@
       ctx = cv.getContext('2d');
       m.getContainer().appendChild(cv);
       m.on('move', schedule); m.on('moveend', schedule); m.on('resize', schedule); m.on('zoomend', function () { cv.style.visibility = 'visible'; schedule(); });
-      m.on('zoomstart', function () { cv.style.visibility = 'hidden'; });
+      m.on('zoomstart', function () { if (!m._mtFly) cv.style.visibility = 'hidden'; });
       schedule();
     },
     redraw: draw,

@@ -277,7 +277,9 @@
         if (this._cropBm) { try { this._cropBm.close(); } catch (e) {} this._cropBm = null; }
         if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
       },
-      getEvents: function () { return { moveend: this._update, resize: this._update, viewreset: this._update, zoomanim: this._animZoom }; },
+      getEvents: function () { return { moveend: this._update, resize: this._update, viewreset: this._update, zoomanim: this._animZoom, move: this._flyFrame }; },
+      // animasi terbang (flyTo) tidak memicu zoomanim: gambar ulang tiap frame agar peta ikut bergerak
+      _flyFrame: function () { var me = this; if (!me._map || !me._map._mtFly || me._flyRaf) return; me._flyRaf = requestAnimationFrame(function () { me._flyRaf = 0; if (me._canvas && me._map && me._map._mtFly) me._update(); }); },
       _animZoom: function (e) {
         if (!this._center || !this._canvas || !this._map) return;
         var m = this._map, scale = m.getZoomScale(e.zoom, this._zoom), viewHalf = m.getSize().multiplyBy(0.5 + PAD),
