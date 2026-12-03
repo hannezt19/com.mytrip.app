@@ -141,6 +141,8 @@ public class MyPlugin extends Plugin {
         }
         stopLocate();
         boolean gps = false;
+        boolean net = Boolean.TRUE.equals(call.getBoolean("net", false));
+        JSObject lastObj = null;
         try {
             locMgr = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
             locL = new LocationListener() {
@@ -153,6 +155,7 @@ public class MyPlugin extends Plugin {
                     o.put("acc", l.hasAccuracy() ? l.getAccuracy() : 999);
                     o.put("v", l.hasSpeed() ? l.getSpeed() : 0);
                     o.put("mock", isMockLoc(l));
+                    o.put("p", LocationManager.GPS_PROVIDER.equals(l.getProvider()) ? "gps" : "net");
                     notifyListeners("locfix", o);
                 }
 
@@ -172,6 +175,32 @@ public class MyPlugin extends Plugin {
             if (gps) {
                 locMgr.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locL, Looper.getMainLooper());
             }
+            if (net) { // "Lokasi saya": perkiraan cepat dari lokasi terakhir + lokasi jaringan
+                try {
+                    if (locMgr.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                        locMgr.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, locL, Looper.getMainLooper());
+                    }
+                } catch (Exception ignored) {
+                }
+                Location best = null;
+                try {
+                    Location a = locMgr.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                    Location b = locMgr.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                    if (a != null && b != null) best = a.getTime() >= b.getTime() ? a : b;
+                    else best = a != null ? a : b;
+                } catch (Exception ignored) {
+                }
+                if (best != null) {
+                    lastObj = new JSObject();
+                    lastObj.put("t", best.getTime());
+                    lastObj.put("lat", best.getLatitude());
+                    lastObj.put("lng", best.getLongitude());
+                    lastObj.put("acc", best.hasAccuracy() ? best.getAccuracy() : 999);
+                    lastObj.put("v", 0);
+                    lastObj.put("mock", isMockLoc(best));
+                    lastObj.put("p", "last");
+                }
+            }
         } catch (SecurityException e) {
             call.reject("Izin lokasi belum diberikan");
             return;
@@ -181,6 +210,7 @@ public class MyPlugin extends Plugin {
         }
         JSObject r = new JSObject();
         r.put("gps", gps);
+        if (lastObj != null) r.put("last", lastObj);
         call.resolve(r);
     }
 
