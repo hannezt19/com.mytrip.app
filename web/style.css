@@ -275,3 +275,27 @@ button,input,select{font-family:inherit;color:inherit}
 .cd u{position:absolute;top:.1875rem;right:.1875rem;display:flex;flex-direction:row-reverse;gap:.125rem;text-decoration:none}
 .cd u i{display:block;width:.4375rem;height:.4375rem}
 .cd u .y{background:#F5C518}.cd u .b{background:#3B82F6}.cd u .r{background:#FF5B50}
+/* panel titik v0.3.15 */
+#markCard .xy{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+#markCard .cp{flex:none;width:2.75rem;height:2.75rem;margin:-.4rem -.4rem -.4rem 0;border:0;border-radius:.625rem;background:#10181c;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#markCard .ag{color:#4ADE80}#markCard .ay{color:#FFD54F}#markCard .ar{color:#FF6B6B}
+#markCard .rw,#markCard .rw2{display:flex;justify-content:space-between;align-items:stretch;margin-top:.5rem}
+#markCard .btn.nav{width:70%;height:3.5rem;background:#1FA54A;color:#fff;border:0;border-radius:.75rem;display:flex;align-items:center;justify-content:center;gap:.5rem;font-family:var(--cond);font-weight:700;font-size:1.375rem;letter-spacing:.05em}
+#markCard .btn.mp{width:25%;height:3.5rem;border-radius:.75rem;font-family:var(--cond);font-weight:700;font-size:1.0625rem;padding:0}
+#markCard .btn.dl{width:30%;height:2.75rem;background:#C62828;color:#fff;border:0;border-radius:.75rem;font-weight:700;font-size:1rem;padding:0}
+#markCard .btn.sd{width:30%;height:2.75rem;border-radius:.75rem;padding:0;display:flex;align-items:center;justify-content:center}
+.idb{display:flex;gap:.5rem;margin-top:.25rem;min-width:0}
+.idb .k{flex:none;width:3.75rem;font-size:.6875rem;color:#7f929b;letter-spacing:.05em;padding-top:.3rem}
+.idb .idt{flex:1;min-width:0}
+.idb .mq{overflow:hidden;white-space:nowrap;font-size:.9375rem;color:#cfd8dc}
+.idb .mq b{color:#fff}
+.idb .mq.sp{font-size:.8125rem;color:#93A4AD}
+.idb.sm .mq{font-size:.8125rem}
+.idb i.o{font-style:normal;color:#ffb74d;font-size:.8125rem}
+.mq>span{display:inline-block}
+.mq>span.run{animation:mqr linear infinite;padding-right:1.5rem}
+@keyframes mqr{0%,22%{transform:translateX(0)}100%{transform:translateX(var(--d))}}
+.mq:active>span{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.mq>span.run{animation:none}.mq{text-overflow:ellipsis}}
+#markCard .idb b,#markCard .mc2 b{font-family:inherit;font-size:inherit}
+#markCard .idb .mq b{font-weight:700}
