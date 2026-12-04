@@ -21,7 +21,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
     <div class="tsp" id="topL" aria-hidden="true"></div>
     <div class="ttl" id="ttl">SPIDOMETER</div>
     <div class="tsp" id="topR" aria-hidden="true"></div>
-    <div class="hdate" id="hdrDate"></div>
+    <button class="hdate" id="hdrDate" aria-label="Pilih tanggal"></button>
   </div>
   <div id="main">
    <div id="pager">
@@ -42,7 +42,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
           </div></div>
         <div class="h2">TRIP</div>
         <div id="monthList"></div>
-        <!-- My Trip · Versi 0.3.13 (angka ini dibaca oleh workflow, jangan dihapus) -->
+        <!-- My Trip · Versi 0.3.14 (angka ini dibaca oleh workflow, jangan dihapus) -->
       </div>
       <div id="dayView" style="display:none">
         <div class="row" style="margin-top:.5rem">
@@ -111,6 +111,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
       <div id="markCard"></div>
       <div id="markPanel"></div>
       <div id="toolSheet" role="dialog" aria-label="Alat peta"></div>
+      <div id="calSheet"><div id="calBox" role="dialog" aria-label="Pilih tanggal"></div></div>
       <div id="mstack">
         <button class="mbtn" id="bMark" aria-pressed="false" aria-label="Tandai posisi saya"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 21s-6-5.7-6-10.5a6 6 0 0 1 12 0C18 15.3 12 21 12 21z"/><path d="M12 8v5M9.5 10.5h5"/></svg><span>Tandai</span></button>
         <button class="mbtn" id="bCam" aria-label="Kamera"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
