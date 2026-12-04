@@ -14,33 +14,42 @@
     $('v-riw').scrollTop = 0;
   }
 
+  function fmt1(v) { return (v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function cols(o) {
+    var hm = o.ms / 3600000, km = o.d / 1000, avg = hm > 0 ? km / hm : 0;
+    function c(l, v) { return '<div><i>' + l + '</i><b>' + v + '</b></div>'; }
+    return '<div class="rg">' + c('MAX', Math.round(o.mx)) + c('AVG', Math.round(avg)) + c('HM', fmt1(hm)) + c('KM', fmt1(km)) + c('TRIP', o.n) + '</div>';
+  }
+  function add(o, t) { o.n += t.n; o.d += t.d; o.ms += t.ms; if (t.mx > o.mx) o.mx = t.mx; }
+  function newO() { return { n: 0, d: 0, ms: 0, mx: 0 }; }
+
   function renderMonth() {
     return MT.P.listTrips().then(function (r) {
       var by = {};
       (r.trips || []).forEach(function (t) {
         var k = MT.dayKey(t.t0);
-        var o = by[k] || (by[k] = { n: 0, d: 0 }); o.n++; o.d += t.dist || 0;
+        var o = by[k] || (by[k] = newO()); o.n++; o.d += t.dist || 0; o.ms += Math.max(0, (t.t1 || 0) - (t.t0 || 0)); if ((t.max || 0) > o.mx) o.mx = t.max;
       });
       var days = Object.keys(by).sort().reverse(), tk = todayKey(), ym0 = tk.slice(0, 7), y0 = tk.slice(0, 4);
       var mon = {}, yr = {}, cur = '';
       days.forEach(function (k) {
         var ym = k.slice(0, 7), y = k.slice(0, 4);
-        var row = '<div class="mrow" data-k="' + k + '"><b>' + MT.hdrDate(k) + '</b><span>' + by[k].n + ' trip · ' + MT.km(by[k].d) + ' km</span></div>';
+        var wd = new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)).getDay();
+        var row = '<div class="mrow" data-k="' + k + '"><div class="rt w' + wd + '"><big>' + k.slice(8, 10) + '</big><small>' + k.slice(5, 7) + '-' + k.slice(2, 4) + '</small></div>' + cols(by[k]) + '</div>';
         if (ym >= ym0) { cur += row; return; }
-        var m = mon[ym] || (mon[ym] = { ym: ym, n: 0, d: 0, h: '' }); m.n += by[k].n; m.d += by[k].d; m.h += row;
-        var yy = yr[y] || (yr[y] = { n: 0, d: 0, ms: {} }); yy.n += by[k].n; yy.d += by[k].d; yy.ms[ym] = m;
+        var m = mon[ym] || (mon[ym] = { ym: ym, o: newO(), h: '' }); add(m.o, by[k]); m.h += row;
+        var yy = yr[y] || (yr[y] = { o: newO(), ms: {} }); add(yy.o, by[k]); yy.ms[ym] = m;
       });
-      function acc(id, title, n, d, body) {
-        return '<div class="acc' + (openA[id] ? ' open' : '') + '" data-a="' + id + '"><button class="accb"><b>' + title + '</b><span>' + n + ' trip · ' + MT.km(d) + ' km</span><i>▾</i></button><div class="accbody" style="display:' + (openA[id] ? 'block' : 'none') + '">' + body + '</div></div>';
+      function acc(id, big, small, o, body) {
+        return '<div class="acc' + (openA[id] ? ' open' : '') + '" data-a="' + id + '"><button class="accb"><div class="rt"><big' + (small ? '' : ' class="yr"') + '>' + big + '</big>' + (small ? '<small>' + small + '</small>' : '') + '</div>' + cols(o) + '<i>▾</i></button><div class="accbody" style="display:' + (openA[id] ? 'block' : 'none') + '">' + body + '</div></div>';
       }
-      function mname(ym) { return BULAN[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); }
       var h = cur;
-      Object.keys(mon).sort().reverse().forEach(function (ym) { if (ym.slice(0, 4) === y0) h += acc('m' + ym, mname(ym), mon[ym].n, mon[ym].d, mon[ym].h); });
+      Object.keys(mon).sort().reverse().forEach(function (ym) { if (ym.slice(0, 4) === y0) h += acc('m' + ym, ym.slice(5, 7), ym.slice(0, 4), mon[ym].o, mon[ym].h); });
       Object.keys(yr).sort().reverse().forEach(function (y) {
         if (y === y0) return;
         var b = '';
-        Object.keys(yr[y].ms).sort().reverse().forEach(function (ym) { var m = yr[y].ms[ym]; b += acc('m' + ym, mname(ym), m.n, m.d, m.h); });
-        h += acc('y' + y, y, yr[y].n, yr[y].d, b);
+        Object.keys(yr[y].ms).sort().reverse().forEach(function (ym) { var m = yr[y].ms[ym]; b += acc('m' + ym, ym.slice(5, 7), ym.slice(0, 4), m.o, m.h); });
+        h += acc('y' + y, y, '', yr[y].o, b);
       });
       $('monthList').innerHTML = h || '<div class="empty">Belum ada trip.</div>';
     });
