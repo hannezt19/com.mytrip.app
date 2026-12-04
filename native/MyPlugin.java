@@ -119,13 +119,18 @@ public class MyPlugin extends Plugin {
             Double la = call.getDouble("lat"), lo = call.getDouble("lng");
             if (la == null || lo == null) { call.reject("Koordinat kosong"); return; }
             String label = call.getString("label", "Titik");
-            Uri u = Uri.parse("geo:" + la + "," + lo + "?q=" + la + "," + lo + "(" + Uri.encode(label) + ")");
+            boolean nav = Boolean.TRUE.equals(call.getBoolean("nav", false));
+            Uri u = nav ? Uri.parse("google.navigation:q=" + la + "," + lo + "&mode=d")
+                    : Uri.parse("geo:" + la + "," + lo + "?q=" + la + "," + lo + "(" + Uri.encode(label) + ")");
             Intent it = new Intent(Intent.ACTION_VIEW, u);
+            if (nav) it.setPackage("com.google.android.apps.maps");
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try {
                 getContext().startActivity(it);
             } catch (Exception e1) {
-                Intent w = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + la + "," + lo));
+                Uri wu = nav ? Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + la + "," + lo + "&travelmode=driving")
+                        : Uri.parse("https://www.google.com/maps/search/?api=1&query=" + la + "," + lo);
+                Intent w = new Intent(Intent.ACTION_VIEW, wu);
                 w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 getContext().startActivity(w);
             }
