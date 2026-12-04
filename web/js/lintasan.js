@@ -26,6 +26,8 @@
     return h.charAt(0).toUpperCase() + h.slice(1) + ' ' + MT.p2(d.getDate()) + '/' + MT.p2(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2);
   }
   MT.hdrDate = hdrDate;
+  var CAL_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:.375rem;vertical-align:-.2rem"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+  function setHdr() { var e = $('hdrDate'); if (e) e.innerHTML = hdrDate(MT.selDay) + CAL_SVG; }
 
   // ---------- peta ----------
   function ensureMap() {
@@ -131,7 +133,7 @@
     });
     var live = isToday() && recording();
     if (live) h += '<span class="chip live"><i></i>Berjalan</span>';
-    if (!h) h = '<span class="chip none">Belum ada trip hari ini</span>';
+    if (!h) h = '<span class="chip none">Belum ada trip' + (isToday() ? ' hari ini' : '') + '</span>';
     var lbl = sel ? MT.hm(sel.t0) + '–' + MT.hm(sel.t1) : String(trips.length);
     $('chips').innerHTML = '<button class="tripbtn' + (accOpen ? ' open' : '') + '" id="tripBtn" aria-expanded="' + (accOpen ? 'true' : 'false') + '">' + (live ? '<i class="rd"></i>' : '') + 'Trip <b>' + lbl + '</b> <span class="ar">' + (accOpen ? '▴' : '▾') + '</span></button>' +
       '<div class="tripacc' + (accOpen ? ' on' : '') + '">' + h + '</div>';
@@ -404,20 +406,77 @@
     pbRender(true); pbPlayPause(true);
   }
 
+  // ---------- kalender (pintasan tanggal) ----------
+  var calM = null, calTrips = {}, calOpen = false;
+  var CAL_HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], CAL_COL = { 1: '#2E7DD7', 2: '#12A08A', 3: '#5AA32A', 4: '#C97A0A', 5: '#D8542F', 6: '#C2306B', 0: '#7B4CC2' };
+  function calKey(y, m, d) { return y + '-' + MT.p2(m + 1) + '-' + MT.p2(d); }
+  function calTypes(key) {
+    var t = { y: 0, b: 0, r: 0 };
+    ((MT.marks && MT.marks.ofDay(key)) || []).forEach(function (m) { if (m.flag) t.r = 1; else if (m.own) t.y = 1; else if (m.src === 'peta') t.b = 1; else t.r = 1; });
+    return t;
+  }
+  function calRender() {
+    var box = $('calBox'); if (!box) return;
+    var y = calM.y, m = calM.m, first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), tk = today();
+    var h = '<div class="calh"><button data-c="prev" aria-label="Bulan sebelumnya">‹</button><b>' + MT.BULAN[m] + ' ' + y + '</b><button class="cto" data-c="today">Hari ini</button><button data-c="next" aria-label="Bulan berikutnya">›</button></div><div class="calg">';
+    CAL_HARI.forEach(function (d) { h += '<i class="cw">' + d + '</i>'; });
+    for (var i = 0; i < lead; i++) h += '<span></span>';
+    for (var d = 1; d <= n; d++) {
+      var k = calKey(y, m, d), wd = new Date(y, m, d).getDay(), fut = k > tk, tr = !!calTrips[k] || (k === tk && recording()), ty = calTypes(k);
+      var sq = (ty.y ? '<i class="y"></i>' : '') + (ty.b ? '<i class="b"></i>' : '') + (ty.r ? '<i class="r"></i>' : '');
+      h += '<button class="cd' + (tr ? ' tr' : '') + (k === MT.selDay ? ' sel' : '') + (k === tk ? ' td' : '') + '" data-k="' + k + '"' + (fut ? ' disabled' : '') + (tr ? ' style="--c:' + CAL_COL[wd] + '"' : '') + '><u>' + sq + '</u><span>' + d + '</span></button>';
+    }
+    box.innerHTML = h + '</div>';
+  }
+  function calShow() {
+    var a = MT.selDay.split('-'); calM = { y: +a[0], m: +a[1] - 1 };
+    calOpen = true; $('calSheet').classList.add('on'); closeTools();
+    calRender();
+    MT.P.listTrips().then(function (r) { calTrips = {}; (r.trips || []).forEach(function (t) { calTrips[MT.dayKey(t.t0)] = 1; }); if (calOpen) calRender(); }).catch(function () {});
+  }
+  function calHide() { calOpen = false; var e = $('calSheet'); if (e) e.classList.remove('on'); }
+  function pickDay(k) {
+    calHide();
+    if (k === MT.selDay) return;
+    MT.selDay = k; selId = null; fitted = false; setHdr();
+    if (MT.titik) MT.titik.onShow();
+    loadDay().then(function () {
+      var mk = (MT.marks && MT.marks.ofDay(k)) || [];
+      if (!trips.length && !mk.length) { MT.toast('Tidak ada data hari ini', 2000); return; }
+      if (!trips.length && mk.length && map) {
+        var b = L.latLngBounds(mk.map(function (m) { return [m.lat, m.lng]; }));
+        map.fitBounds(b, { padding: [60, 60], maxZoom: 18 });
+      }
+    });
+  }
+  function initCal() {
+    $('hdrDate').onclick = function () { if (MT.tab === 'map') calShow(); };
+    $('calSheet').onclick = function (e) {
+      if (e.target === $('calSheet')) { calHide(); return; }
+      var b = e.target.closest && e.target.closest('button'); if (!b || b.disabled) return;
+      var c = b.getAttribute('data-c'), k = b.getAttribute('data-k');
+      if (k) { pickDay(k); return; }
+      if (c === 'prev') { calM.m--; if (calM.m < 0) { calM.m = 11; calM.y--; } calRender(); }
+      else if (c === 'next') { calM.m++; if (calM.m > 11) { calM.m = 0; calM.y++; } calRender(); }
+      else if (c === 'today') { var a = today().split('-'); calM = { y: +a[0], m: +a[1] - 1 }; calRender(); pickDay(today()); }
+    };
+  }
+
   MT.lintasan = {
     show: function () {
       ensureMap();
       if (pendingDay) { MT.selDay = pendingDay; selId = pendingId; pendingDay = null; pendingId = null; fitted = false; }
       else if (MT.selDay !== today()) { MT.selDay = today(); selId = null; fitted = false; }
-      $('hdrDate').textContent = hdrDate(MT.selDay);
+      setHdr();
       setTimeout(function () { if (!map) return; map.invalidateSize(); if (MT.titik) MT.titik.onShow(); loadDay(); syncLive(); if (MT.lastFix && MT.S.session) updateMe([MT.lastFix.lat, MT.lastFix.lng], true); }, 30);
     },
-    hide: function () { stopLocate('hide'); closeTools(); accOpen = false; if (pb && pb.playing) pbPlayPause(false); },
+    hide: function () { calHide(); stopLocate('hide'); closeTools(); accOpen = false; if (pb && pb.playing) pbPlayPause(false); },
     focus: function (key, id) { pendingDay = key; pendingId = id || null; },
     closeTools: closeTools,
     map: function () { ensureMap(); return map; },
     pill: pill,
     backClose: function () {
+      if (calOpen) { calHide(); return true; }
       if (pb) { pbClose(); return true; }
       if ($('toolSheet').classList.contains('on')) { closeTools(); return true; }
       if (accOpen) { accOpen = false; renderChips(); return true; }
@@ -434,6 +493,7 @@
   };
 
   MT.initLintasan = function () {
+    initCal();
     MT.on('fix', onFix);
     MT.P.addListener('locfix', onLoc);
     MT.on('trips', function () { liveClear(); if (map) loadDay(); });

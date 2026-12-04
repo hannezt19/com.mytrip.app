@@ -455,7 +455,7 @@
     return L.divIcon({ className: 'pin', iconSize: [96, 52], iconAnchor: [48, 30], html: '<div class="pw">' + svg + '<div class="plb">' + esc(lab(m)) + '</div></div>' });
   }
   function visible() {
-    var t = today(), q = query.trim().toLowerCase();
+    var t = MT.selDay || today(), q = query.trim().toLowerCase();
     return list.filter(function (m) {
       if (scope === 'day' && MT.dayKey(m.t) !== t) return false;
       if (q) {
@@ -468,7 +468,7 @@
   function renderPins() {
     if (!grp) return;
     grp.clearLayers();
-    var t = today();
+    var t = MT.selDay || today();
     list.forEach(function (m) {
       if (scope === 'day' && MT.dayKey(m.t) !== t) return;
       var sel = m.id === selId;
