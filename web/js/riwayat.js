@@ -14,6 +14,28 @@
     $('v-riw').scrollTop = 0;
   }
 
+  // ---------- HM = waktu bergerak (kecepatan titik >= 3 km/j); disimpan per trip supaya cepat ----------
+  var MV_MIN = 3 / 3.6, MV_GAP = 10000, mvC = {}, mvBusy = false;
+  try { mvC = JSON.parse(localStorage.getItem('mt_mv') || '{}') || {}; } catch (e) { mvC = {}; }
+  function mvSave() { try { localStorage.setItem('mt_mv', JSON.stringify(mvC)); } catch (e) {} }
+  function mvCalc(csv) {
+    var p = MT.parseCsv(csv), ms = 0, i, dt;
+    for (i = 1; i < p.length; i++) { dt = p[i].t - p[i - 1].t; if (dt <= 0) continue; if (dt > MV_GAP) dt = MV_GAP; if (p[i].v >= MV_MIN) ms += dt; }
+    return ms;
+  }
+  function mvOf(t) { return mvC[t.id] != null ? mvC[t.id] : Math.max(0, (t.t1 || 0) - (t.t0 || 0)); }
+  function mvFill(miss) { // hitung trip yang belum punya waktu bergerak, satu per satu
+    if (mvBusy || !miss.length) return Promise.resolve(false);
+    mvBusy = true;
+    var i = 0;
+    function next() {
+      if (i >= miss.length) { mvBusy = false; mvSave(); return Promise.resolve(true); }
+      var t = miss[i++];
+      return MT.P.getPoints({ id: t.id }).then(function (r) { mvC[t.id] = mvCalc(r.csv); }, function () { mvC[t.id] = Math.max(0, (t.t1 || 0) - (t.t0 || 0)); }).then(function () { return new Promise(function (ok) { setTimeout(ok, 0); }).then(next); });
+    }
+    return next();
+  }
+
   function fmt1(v) { return (v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function cols(o) {
     var hm = o.ms / 3600000, km = o.d / 1000, avg = hm > 0 ? km / hm : 0;
@@ -25,11 +47,13 @@
 
   function renderMonth() {
     return MT.P.listTrips().then(function (r) {
-      var by = {};
+      var by = {}, miss = [];
       (r.trips || []).forEach(function (t) {
         var k = MT.dayKey(t.t0);
-        var o = by[k] || (by[k] = newO()); o.n++; o.d += t.dist || 0; o.ms += Math.max(0, (t.t1 || 0) - (t.t0 || 0)); if ((t.max || 0) > o.mx) o.mx = t.max;
+        var o = by[k] || (by[k] = newO()); o.n++; o.d += t.dist || 0; o.ms += mvOf(t); if ((t.max || 0) > o.mx) o.mx = t.max;
+        if (mvC[t.id] == null && t.t1 > t.t0 && !(MT.S && MT.S.segId === t.id)) miss.push(t);
       });
+      if (miss.length) mvFill(miss).then(function (done) { if (done && view === 'month') renderMonth(); });
       var days = Object.keys(by).sort().reverse(), tk = todayKey(), ym0 = tk.slice(0, 7), y0 = tk.slice(0, 4);
       var mon = {}, yr = {}, cur = '';
       days.forEach(function (k) {
@@ -64,7 +88,7 @@
       $('rN').textContent = tr.length; $('rKm').textContent = tr.length ? MT.km(d) : '0'; $('rMax').textContent = tr.length ? Math.round(mx) : '–';
       var h = '';
       tr.forEach(function (t, i) {
-        var hrs = Math.max(1 / 3600, (t.t1 - t.t0) / 3600000);
+        var hrs = Math.max(1 / 3600, mvOf(t) / 3600000);
         h += '<div class="trip"><div class="h"><b>Trip ' + (i + 1) + '</b><span>' + MT.hm(t.t0) + ' – ' + MT.hm(t.t1) + '</span></div>' +
           '<div class="m">' + MT.km(t.dist) + ' km · maks ' + Math.round(t.max) + ' km/j · rata-rata ' + Math.round(t.dist / 1000 / hrs) + ' km/j · ' + MT.dur(t.t1 - t.t0) + '</div>' + (t.mock > 0 ? '<div class="m" style="color:var(--r);font-weight:700">Lokasi palsu terdeteksi (' + t.mock + ' titik)</div>' : '') +
           '<div class="row"><button class="btn sm" data-v="' + MT.esc(t.id) + '">Lihat di peta</button><button class="btn sm danger" data-d="' + MT.esc(t.id) + '">Hapus</button></div></div>';

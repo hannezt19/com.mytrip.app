@@ -602,7 +602,7 @@
   }
   function render() { renderPins(); renderCard(); renderPanel(panel === 'list' && !$('mkRows')); }
 
-  function scopeFor(m) { if (MT.dayKey(m.t) !== today() && scope === 'day') setScope('all'); }
+  function scopeFor(m) { if (MT.dayKey(m.t) !== (MT.selDay || today()) && scope === 'day') setScope('all'); }
   function setScope(s) {
     scope = s;
     document.querySelectorAll('#mkScope button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-s') === s); });
@@ -726,10 +726,10 @@
   // ---------- berkas masuk ----------
   function importText(text) {
     return parseKml(text).then(function (found) {
-      var added = [], i;
+      var added = [], exist = [], i;
       for (i = 0; i < found.length; i++) {
         var m = found[i];
-        if (find(m.id)) continue;
+        if (find(m.id)) { exist.push(find(m.id)); continue; }
         if (m.flag !== 'ubah') {
           var cr = touchPeer({ dev: m.dev, nip: m.nip, pg: m.panggilan, nl: m.lengkap, sp: m.model, at: m.cat });
           m.cid = cr.p.k;
@@ -742,13 +742,17 @@
         list.push(m); added.push(m);
       }
       if (added.length || found.length) saveAll();
-      return { found: found.length, added: added };
+      return { found: found.length, added: added, exist: exist };
     });
   }
   function incoming(text) {
     return importText(text).then(function (r) {
       if (!r.found) { MT.toast('Berkas ini bukan titik My Trip', 4500); return; }
-      if (!r.added.length) { MT.toast('Titik sudah ada di daftar', 3500); return; }
+      if (!r.added.length) {
+        MT.toast('Titik sudah ada di daftar', 3500);
+        if (r.exist && r.exist.length) { var ex = r.exist[0]; MT.go('map'); MT.lintasan.map(); setTimeout(function () { scopeFor(ex); select(ex.id, true); }, 500); }
+        return;
+      }
       var m = r.added[0], bad = r.added.filter(function (x) { return x.flag; }).length;
       MT.toast(r.added.length + ' titik diterima · NIP ' + m.nip + (bad ? ' · ada data yang tidak cocok (pin bercincin putih)' : ''), 4500);
       MT.go('map'); MT.lintasan.map();
