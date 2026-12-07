@@ -54,6 +54,23 @@
     if (m < 10) return m.toFixed(1).replace('.', ',') + ' m';
     return String(Math.round(m)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' m';
   }
+  function bearing(a, b) { // azimut awal dari a menuju b, derajat bulat 0-359 dari utara searah jarum jam
+    var r = Math.PI / 180, f1 = a[0] * r, f2 = b[0] * r, dl = (b[1] - a[1]) * r;
+    var y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
+    return (Math.round(Math.atan2(y, x) / r) + 360) % 360;
+  }
+  function cleanPs(x) { // perkiraan lokasi pengirim {k km, a azimut, u umur GPS detik}; tidak sah = null
+    if (!x || typeof x !== 'object') return null;
+    var k = +x.k, a = +x.a, u = +x.u;
+    if (!isFinite(k) || k < 0 || k > 20000) return null;
+    var r = { k: Math.round(k * 10) / 10, u: (isFinite(u) && u >= 0) ? Math.min(Math.round(u), 120) : 0 };
+    if (r.k > 0 && isFinite(a)) r.a = ((Math.round(a) % 360) + 360) % 360;
+    return r;
+  }
+  function fmtKm(k) { var s = k.toFixed(1).split('.'); return s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + s[1]; }
+  function psTxt(p) { return p.k === 0 ? 'di sekitar titik (kurang dari 100 m)' : fmtKm(p.k) + ' km' + (p.a != null ? ' · ' + p.a + '°' : ''); }
+  var PS_NOTE = 'Titik dari peta membawa perkiraan lokasi Anda saat mengirim (sekitar 100 m).';
+  var PS_FWD = 'Meneruskan titik dari peta ikut membawa perkiraan lokasi Anda (sekitar 100 m).';
   function copyText(t) {
     function done() { MT.toast('Koordinat disalin: ' + t, 2500); }
     function fallback() {
@@ -77,10 +94,11 @@
   }
 
   // ---------- nama titik dan penghitung harian ----------
-  function prefix() {
-    var s = String((MT.profile && MT.profile.panggilan) || 'XX').toUpperCase().replace(/[^A-Z]/g, '') || 'XX';
+  function pfxOf(pg) {
+    var s = String(pg || 'XX').toUpperCase().replace(/[^A-Z]/g, '') || 'XX';
     return s.length >= 3 ? s.charAt(0) + s.charAt(2) : (s.length === 2 ? s : s + s);
   }
+  function prefix() { return pfxOf(MT.profile && MT.profile.panggilan); }
   function seqOf(nm) { var r = /\.(\d+)$/.exec(String(nm || '')); return r ? +r[1] : 0; }
   function maxSeq(key) {
     var mx = +cnt[key] || 0;
@@ -165,15 +183,19 @@
       panggilan: m.panggilan, lengkap: m.lengkap, nip: m.nip, seri: m.model || '', dev: m.dev || '', catatan: m.note || '', blok: m.blok || '', mock: m.mock ? 1 : 0,
       at: m.own ? ((MT.profile && MT.profile.at) || 0) : (m.cat || 0)
     };
-    if (!m.own) o.fw = fwOf(m);
+    if (m.own) { if (m.src === 'peta' && m.psTmp) o.ps = m.psTmp; } else if (m.ps) o.ps = m.ps; // ps pembuat dibawa apa adanya
+    if (!m.own) o.fw = fwOf(m, o);
     return o;
   }
-  function identOf(p) { // identitas satu ponsel beserta nilai lamanya (untuk dibawa penerus)
-    return { pg: lastOf(p.pg), nl: lastOf(p.nl), ni: lastOf(p.ni), sp: lastOf(p.sp), dev: p.dev || '', at: p.at || 0, hp: prevOf(p.pg), hl: prevOf(p.nl), hn: prevOf(p.ni) };
+  function identOf(p, ps) { // identitas satu ponsel beserta nilai lamanya (untuk dibawa penerus)
+    return { pg: lastOf(p.pg), nl: lastOf(p.nl), ni: lastOf(p.ni), sp: lastOf(p.sp), dev: p.dev || '', at: p.at || 0, hp: prevOf(p.pg), hl: prevOf(p.nl), hn: prevOf(p.ni), ps: ps || undefined };
   }
-  function fwOf(m) { // data penerus: s = pengirim (saya), r = sumber (yang mengirim titik ini kepada saya) beserta riwayatnya
+  function fwOf(m, o) { // data penerus: s = pengirim (saya), r = sumber (yang mengirim titik ini kepada saya) beserta riwayatnya
     var pf = MT.profile || {}, r = m.pid && peerBy(m.pid);
-    return { s: { pg: pf.panggilan || '', nl: pf.lengkap || '', ni: pf.nip || '', sp: pf.model || '', dev: pf.androidId || '', at: pf.at || 0 }, r: r ? identOf(r) : null };
+    var s = { pg: pf.panggilan || '', nl: pf.lengkap || '', ni: pf.nip || '', sp: pf.model || '', dev: pf.androidId || '', at: pf.at || 0 };
+    if (m.psTmp) s.ps = m.psTmp; // posisi saya saat meneruskan
+    var rps = m.fw && m.fw.s ? m.fw.s.ps : m.ps; // posisi sumber (pengirim kepada saya), dibawa apa adanya
+    return { s: s, r: r ? identOf(r, rps) : null };
   }
   MT.markPlacemark = function (m) {
     return MT.kode.enc(payload(m)).then(function (kode) {
@@ -184,6 +206,33 @@
         '<Point><coordinates>' + m.lng.toFixed(6) + ',' + m.lat.toFixed(6) + ',0</coordinates></Point></Placemark>';
     });
   };
+  // ---------- perkiraan lokasi pengirim (ps) ----------
+  var lastPos = null;
+  function posPush(f) {
+    if (!f || !isFinite(f.lat) || !isFinite(f.lng) || (f.p && f.p !== 'gps')) return;
+    lastPos = { lat: f.lat, lng: f.lng, mock: f.mock === true, at: Date.now() };
+  }
+  function posFresh() { return lastPos && Date.now() - lastPos.at <= 120000 ? lastPos : null; }
+  function posGet() { // fix GPS terbaru (maksimal 120 detik); bila tidak ada, cari GPS sampai 5 detik; gagal = kosong
+    if (posFresh()) return Promise.resolve(lastPos);
+    if (fixer) return Promise.resolve(null);
+    return new Promise(function (res) {
+      var t0 = Date.now(), done = false;
+      function fin(v) { if (done) return; done = true; MT.P.locateStop().catch(function () {}); res(v); }
+      MT.P.locateStart().then(function (g) { if (g && g.gps === false) fin(null); }).catch(function () { fin(null); });
+      (function poll() { if (done) return; if (posFresh()) return fin(lastPos); if (Date.now() - t0 >= 5000) return fin(null); setTimeout(poll, 200); })();
+    });
+  }
+  function psFor(m) {
+    if (m.own && m.src !== 'peta') return Promise.resolve(null);
+    return posGet().then(function (pos) {
+      if (!pos || pos.mock) return null;
+      var a = [m.lat, m.lng], b = [pos.lat, pos.lng], dm = hav(a, b), km = dm < 100 ? 0 : Math.round(dm / 100) / 10;
+      var r = { k: km, u: Math.max(0, Math.min(120, Math.round((Date.now() - pos.at) / 1000))) };
+      if (km > 0) r.a = bearing(a, b);
+      return r;
+    }).catch(function () { return null; });
+  }
   function pointKml(m) {
     return MT.markPlacemark(m).then(function (pm) {
       return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + xml(fileBase(m)) + '</name>' + pm + '</Document></kml>\n';
@@ -194,6 +243,7 @@
     if (!x || typeof x !== 'object') return null;
     var r = { pg: cs(x.pg, 20), nl: cs(x.nl, 40), ni: cs(x.ni, 6), sp: cs(x.sp, 30), dev: cs(x.dev, 40), at: isFinite(+x.at) ? +x.at : 0 };
     if (withH) { r.hp = cs(x.hp, 20); r.hl = cs(x.hl, 40); r.hn = cs(x.hn, 6); }
+    var q = cleanPs(x.ps); if (q) r.ps = q;
     return r.ni ? r : null;
   }
   function cleanFw(f) { var s = cleanId(f.s), r = cleanId(f.r, true); return s ? { s: s, r: r } : null; }
@@ -235,6 +285,7 @@
             if (o.dev) m.dev = String(o.dev).slice(0, 40);
             if (isFinite(+o.at) && +o.at > 0) m.cat = +o.at;
             if (o.fw && typeof o.fw === 'object') m.fw = cleanFw(o.fw);
+            var qp = cleanPs(o.ps); if (qp) m.ps = qp;
             if (o.sumber) m.src = srcOf(o.sumber);
             if (o.nama_titik) m.nm = String(o.nama_titik).slice(0, 12);
             if (o.catatan != null) m.note = String(o.catatan).slice(0, 300);
@@ -458,7 +509,8 @@
   }
   function doShare(m, withPhoto) {
     var base = fileBase(m), P = fsPlugin();
-    return pointKml(m).then(function (text) {
+    if (!m.own) MT.toast(PS_FWD, 4500);
+    return psFor(m).then(function (ps) { m.psTmp = ps; return pointKml(m); }).then(function (t) { delete m.psTmp; return t; }, function (e) { delete m.psTmp; throw e; }).then(function (text) {
       if (!P) { // browser (uji): unduh berkas titik
         return MT.saveText(base + '.kml', text).then(function () { sent(m, base); });
       }
@@ -544,6 +596,14 @@
       if (over > 2) { sp.classList.add('run'); sp.style.setProperty('--d', '-' + (over + 8) + 'px'); sp.style.animationDuration = (2 + over / 28) + 's'; }
     });
   }
+  var psOpen = '';
+  function psLines(m) { // baris perkiraan lokasi: pembuat, peneruskan, sumber (hanya yang ada isinya)
+    var rows = [], f = m.fw;
+    if (m.ps) rows.push(['Pembuat (' + pfxOf(m.panggilan) + ')', m.ps]);
+    if (f && f.s && f.s.ps) rows.push(['Peneruskan (' + pfxOf(f.s.pg) + ')', f.s.ps]);
+    if (f && f.r && f.r.ps && !(f.r.ni === m.nip && f.r.pg === m.panggilan)) rows.push(['Sumber (' + pfxOf(f.r.pg) + ')', f.r.ps]);
+    return rows.map(function (r) { return '<div>' + esc(r[0]) + ': <b>' + esc(psTxt(r[1])) + '</b></div>'; }).join('');
+  }
   function renderCard() {
     var c = $('markCard'), m = selId && find(selId);
     if (!m || panel === 'list' || aim.on) { c.classList.remove('on'); return; }
@@ -554,7 +614,9 @@
       h += idBlock('PENGIRIM', pe ? peerView(pe) : who(m), false);
       if (se) h += idBlock('SUMBER', peerView(se), true);
     }
-    h += '<div class="mc2">' + (m.src === 'peta' ? 'Ditandai di peta' : 'Akurasi <b class="' + accCls(m.acc) + '">±' + m.acc + ' m</b>') + ' · ' + dt(m.t) + '</div>';
+    var pl = m.own ? '' : psLines(m);
+    h += '<div class="mc2 dtr"><span>' + (m.src === 'peta' ? 'Ditandai di peta' : 'Akurasi <b class="' + accCls(m.acc) + '">±' + m.acc + ' m</b>') + ' · ' + dt(m.t) + '</span>' + (pl ? '<button class="psb' + (psOpen === m.id ? ' on' : '') + '" data-a="ps" aria-expanded="' + (psOpen === m.id) + '" aria-label="Perkiraan lokasi pengirim"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '') + '</div>';
+    if (pl && psOpen === m.id) h += '<div class="psx">' + pl + '<small>dari titik ini menuju pengirim</small></div>';
     if (m.blok) h += '<div class="mc2">Blok ' + esc(m.blok) + '</div>';
     h += '<div class="mc2">' + esc(statusFull(m)) + '</div>';
     if (m.flag) h += '<div class="mcwarn r">' + esc(FLAGTXT[m.flag] || 'Data tidak cocok') + '</div>';
@@ -656,7 +718,7 @@
     for (i = 0; i < pts.length; i++) L.circleMarker(pts[i], { radius: 7, color: BLUE, weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(aim.lay);
     for (i = 0; i < pts.length - 1; i++) {
       var d = hav(pts[i], pts[i + 1]); tot += d;
-      var lb = L.marker(pts[i], { icon: L.divIcon({ className: 'dlab', iconSize: [90, 24], iconAnchor: [45, 12], html: '<span>' + fmtM(d) + '</span>' }), interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(aim.lay);
+      var lb = L.marker(pts[i], { icon: L.divIcon({ className: 'dlab', iconSize: [130, 24], iconAnchor: [65, 12], html: '<span>' + fmtM(d) + ' · ' + bearing(pts[i], pts[i + 1]) + '°</span>' }), interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(aim.lay);
       aim.labs.push(lb);
     }
     var ukur = pts.length >= 2;
@@ -698,7 +760,7 @@
     var d = document.createElement('div');
     d.className = 'cfm';
     d.innerHTML = '<div><b>Titik baru</b><div class="npn"><span>Nama titik</span><b id="npNm"></b></div><div class="npn"><span>Tanggal dan jam</span><b id="npDt"></b></div><div class="mc2" id="npXY"></div>' +
-      '<label class="npl" for="npNote">Catatan</label><textarea id="npNote" maxlength="200" rows="3" placeholder="Instruksi atau keterangan (boleh kosong)"></textarea>' +
+      '<label class="npl" for="npNote">Catatan</label><textarea id="npNote" maxlength="200" rows="3" placeholder="Instruksi atau keterangan (boleh kosong)"></textarea><small class="npi">' + PS_NOTE + '</small>' +
       '<div class="row"><button class="btn" data-n="1">Batal</button><button class="btn" id="npSave">Simpan</button><button class="btn pri" id="npSend">Simpan dan kirim</button></div></div>';
     d.querySelector('#npNm').textContent = nn.nm; d.querySelector('#npDt').textContent = dt(now); var bk0 = MT.blok ? MT.blok.find(pt[0], pt[1]) : ''; d.querySelector('#npXY').textContent = ll6(pt[0], pt[1]) + (bk0 ? ' · Blok ' + bk0 : '');
     function close() { d.remove(); MT.sheetOpen = false; }
@@ -782,6 +844,8 @@
 
   MT.initTitik = function () {
     MT.on('fix', fixPush);
+    MT.on('fix', posPush);
+    MT.P.addListener('locfix', posPush);
     MT.P.addListener('locfix', fixPush);
     MT.tools.add({ id: 'cari', o: 5, label: 'Cari', icon: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>', run: function () { openList(); setTimeout(function () { var q = $('mkQ'); if (q) q.focus(); }, 60); } });
     MT.tools.add({ id: 'mark', o: 10, label: 'Tandai', icon: '<path d="M12 21s-6-5.7-6-10.5a6 6 0 0 1 12 0C18 15.3 12 21 12 21z"/><path d="M12 8v5M9.5 10.5h5"/>', on: function () { return aim.on; }, run: function () { if (!aim.on) aimOpen(); } });
@@ -851,7 +915,8 @@
     $('markCard').onclick = function (e) {
       var be = e.target.closest && e.target.closest('[data-a]'), a = be && be.getAttribute('data-a'), m = selId && find(selId);
       if (!a || !m) return;
-      if (a === 'copy') copyText(ll6(m.lat, m.lng));
+      if (a === 'ps') { psOpen = psOpen === m.id ? '' : m.id; renderCard(); }
+      else if (a === 'copy') copyText(ll6(m.lat, m.lng));
       else if (a === 'nav') openMap(m, true);
       else if (a === 'maps') openMap(m);
       else if (a === 'send') {
