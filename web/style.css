@@ -299,3 +299,13 @@ button,input,select{font-family:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){.mq>span.run{animation:none}.mq{text-overflow:ellipsis}}
 #markCard .idb b,#markCard .mc2 b{font-family:inherit;font-size:inherit}
 #markCard .idb .mq b{font-weight:700}
+
+/* v0.3.17: perkiraan lokasi pengirim */
+#markCard .dtr{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+#markCard .psb{background:none;border:0;color:#cfd8dc;padding:.125rem .25rem;border-radius:.5rem;line-height:0;cursor:pointer}
+#markCard .psb svg{transition:transform .15s}
+#markCard .psb.on svg{transform:rotate(180deg)}
+#markCard .psx{color:#cfd8dc;font-size:.9375rem;margin-top:.125rem}
+#markCard .psx b{color:#fff;font-weight:700}
+#markCard .psx small{display:block;color:#8a949b;font-size:.75rem}
+.cfm .npi{display:block;color:#8a949b;font-size:.75rem;margin-top:.375rem}
