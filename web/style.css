@@ -309,3 +309,6 @@ button,input,select{font-family:inherit;color:inherit}
 #markCard .psx b{color:#fff;font-weight:700}
 #markCard .psx small{display:block;color:#8a949b;font-size:.75rem}
 .cfm .npi{display:block;color:#8a949b;font-size:.75rem;margin-top:.375rem}
+
+/* v0.3.18: label garis bantu ukur */
+.dlab.rb span{opacity:.85;border-style:dashed}
