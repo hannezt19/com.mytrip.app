@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var MT = window.MT, $ = MT.$;
-  var map = null, grp = null, liveGrp = null, pdfLayer = null, pdfOn = false;
+  var satL = null, pdfLim = null, pdfRelax = false, map = null, grp = null, liveGrp = null, pdfLayer = null, pdfOn = false;
   var meDot = null, meTri = null, bearing = 0, lastLL = null, follow = true;
   var trips = [], pts = {}, selId = null, fitted = false, pendingDay = null, pendingId = null;
   var liveId = null, livePrev = null, liveRun = null, liveColor = null, liveT = 0;
@@ -34,11 +34,11 @@
     if (map) return;
     map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 21, preferCanvas: true, zoomSnap: 0.5 }).setView([-2.5, 118], 5);
     if (map.attributionControl && map.attributionControl.setPosition) map.attributionControl.setPosition('bottomleft');
-    MT.satLayer().addTo(map);
+    satL = MT.satLayer().addTo(map);
     grp = L.layerGroup().addTo(map);
     liveGrp = L.layerGroup().addTo(map);
     map.on('dragstart', function () { follow = false; stopFly(); });
-    map.on('moveend', function () { flying = false; map._mtFly = false; });
+    map.on('moveend', function () { flying = false; map._mtFly = false; if (!pb) pdfBack(); });
     map.on('zoom', function () { ringSize(map.getZoom(), false); });
     map.on('zoomanim', function (e) { ringSize(e.zoom, true); });
     map.on('zoomend', function () { ringSize(map.getZoom(), false); });
@@ -197,6 +197,7 @@
   function pullTo(f) {
     if (!map || !f) return;
     var ll = [f.lat, f.lng], z = zoomForAcc(f.acc, f.lat), c = map.getCenter(), d = distM([c.lat, c.lng], ll), dz = Math.abs(z - map.getZoom());
+    if (pdfLim && !pdfLim.contains(ll)) pdfFree('Anda di luar peta PDF');
     flying = true; map._mtFly = true;
     if (typeof map.flyTo !== 'function' || (d < 30 && dz < 1)) { map.setView(ll, z, { animate: true, duration: 0.8 }); return; } // sangat dekat: zoom halus saja
     // terbang: menjauh, meluncur, lalu mendekat. Lama menyesuaikan jarak (1 - 3 detik)
@@ -306,9 +307,32 @@
     if (pdfLayer) { map.removeLayer(pdfLayer); pdfLayer = null; }
     pdfOn = on && MT.pdf.has();
     if (MT.blok && MT.blok.setPdfMode) MT.blok.setPdfMode(pdfOn);
+    // mode Peta: satelit ditutup dan layar dibatasi seluas peta PDF + 20% tiap sisi
+    if (satL) { if (pdfOn) { if (map.hasLayer(satL)) map.removeLayer(satL); } else if (!map.hasLayer(satL)) satL.addTo(map); }
+    $('map').classList.toggle('pdfmode', pdfOn);
     if (pdfOn) pdfLayer = MT.pdf.layer().addTo(map);
+    pdfLimit(pdfOn);
     $('bPdf').classList.toggle('on', pdfOn);
     $('bPdf').setAttribute('aria-pressed', pdfOn ? 'true' : 'false');
+  }
+
+  function pdfMinZoom() { return map.getBoundsZoom(pdfLim); }
+  function pdfLock() { map.options.maxBoundsViscosity = 1; map.setMinZoom(pdfMinZoom()); map.setMaxBounds(pdfLim); }
+  function pdfLimit(on) { // layar seluas peta PDF + 20% tiap sisi; tidak bisa digeser atau di-zoom keluar dari batas itu
+    var b = on && MT.pdf.bounds();
+    pdfRelax = false;
+    if (!b) { pdfLim = null; map.setMaxBounds(null); map.setMinZoom(0); return; }
+    pdfLim = b.pad(0.2);
+    pdfLock();
+  }
+  function pdfFree(msg) { // batas dilonggarkan sementara (Lokasi saya atau Putar ulang di luar peta PDF)
+    if (!pdfLim || pdfRelax) return;
+    pdfRelax = true; map.setMaxBounds(null); map.setMinZoom(0);
+    if (msg) MT.toast(msg, 3500);
+  }
+  function pdfBack() { // batas dipasang lagi begitu tampilan kembali di dalam area PDF
+    if (!pdfLim || !pdfRelax) return;
+    if (pdfLim.contains(map.getCenter()) && map.getZoom() >= pdfMinZoom()) { pdfRelax = false; pdfLock(); }
   }
 
   // ---------- alat peta ----------
@@ -397,7 +421,7 @@
   function pbOpen() {
     var l = pbList();
     if (!l.length) { MT.toast('Tidak ada trip untuk diputar'); return; }
-    pbClose(); closeTools();
+    pbClose(); closeTools(); pdfFree(); // putar ulang boleh keluar dari batas peta PDF
     var dur = l.map(function (t) { var p = pts[t.id]; return Math.max(1000, p[p.length - 1].t - p[0].t); }), tot = 0;
     dur.forEach(function (d) { tot += d; });
     pb = { seq: l, pts: l.map(function (t) { return pts[t.id]; }), dur: dur, total: tot, pos: 0, mult: 10, playing: false, raf: 0, last: 0, deg: 0, mk: null, trail: null, drag: false };
@@ -498,7 +522,7 @@
     MT.P.addListener('locfix', onLoc);
     MT.on('trips', function () { liveClear(); if (map) loadDay(); });
     MT.on('state', function () { if (!map) return; syncLive(); renderChips(); renderTrips(false); });
-    $('bPdf').onclick = function () { ensureMap(); showPdf(!pdfOn); };
+    $('bPdf').onclick = function () { ensureMap(); showPdf(!pdfOn); if (pdfOn) { var pb1 = MT.pdf.bounds(); if (pb1) map.fitBounds(pb1); } };
     $('bLoc').onclick = function () { startLocate(); };
     MT.tools.add({ id: 'play', o: 50, label: 'Putar ulang', icon: '<path d="M8 5v14l11-7z"/>', run: function () { ensureMap(); pbOpen(); } });
     MT.tools.add({ id: 'fit', o: 60, label: 'Lihat semua', icon: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', run: function () { ensureMap(); fitAll(); } });
