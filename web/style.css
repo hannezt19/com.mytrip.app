@@ -312,3 +312,6 @@ button,input,select{font-family:inherit;color:inherit}
 
 /* v0.3.18: label garis bantu ukur */
 .dlab.rb span{opacity:.85;border-style:dashed}
+
+/* v0.3.20: mode Peta menutup satelit, latar polos */
+#map.pdfmode{background:#37474f}
