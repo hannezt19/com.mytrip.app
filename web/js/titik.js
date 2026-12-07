@@ -8,7 +8,7 @@
   var map = null, grp = null;
   var scope = 'day', selId = null, panel = 'none', query = '', view = [];
   var blkRes = [], fixer = null, camPending = false, camTimer = 0, camBusy = false, camNn = null, camT = 0, modeNote = '';
-  var aim = { on: false, pts: [], lay: null, labs: [] };
+  var aim = { on: false, pts: [], lay: null, labs: [], rub: null };
 
   // ---------- penyimpanan ----------
   function loadJ(k, def) { try { var v = JSON.parse(MT.ls.get(k) || (def || '[]')); return v && typeof v === 'object' ? v : (def ? JSON.parse(def) : []); } catch (e) { return def ? JSON.parse(def) : []; } }
@@ -701,18 +701,36 @@
       lb.setLatLng(map.containerPointToLatLng([X, Y])); lb.setOpacity(1);
     }
   }
+  function aimRub() { // garis bantu dari titik terakhir ke tengah teropong, dengan jarak dan azimut langsung
+    if (!aim.on || !map || !aim.lay) return;
+    var n = aim.pts.length;
+    if (!n) { aim.rub = null; return; }
+    var a = aim.pts[n - 1], c = map.getCenter(), cc = [c.lat, c.lng], d = hav(a, cc);
+    if (!aim.rub) {
+      aim.rub = {
+        line: L.polyline([a, cc], { color: BLUE, weight: 3, opacity: 0.9, dashArray: '8 8', interactive: false }).addTo(aim.lay),
+        lab: L.marker(a, { icon: L.divIcon({ className: 'dlab rb', iconSize: [130, 24], iconAnchor: [65, 12], html: '<span></span>' }), interactive: false, keyboard: false, zIndexOffset: 850 }).addTo(aim.lay)
+      };
+    }
+    aim.rub.line.setLatLngs([a, cc]);
+    var sz = map.getSize(), A = map.latLngToContainerPoint(a), B = map.latLngToContainerPoint(cc), cl = clipSeg(A, B, sz.x, sz.y, 0), lb = aim.rub.lab;
+    if (!cl || d < 0.5) { lb.setOpacity(0); return; }
+    var tm = (cl[0] + cl[1]) / 2, X = A.x + (B.x - A.x) * tm, Y = A.y + (B.y - A.y) * tm, el = lb.getElement && lb.getElement();
+    if (el && el.firstChild) el.firstChild.textContent = fmtM(d) + ' · ' + bearing(a, cc) + '°';
+    lb.setLatLng(map.containerPointToLatLng([X, Y])); lb.setOpacity(1);
+  }
   function aimTick() {
     if (!map) return;
     var c = map.getCenter();
     $('aimTxt').textContent = ll6(c.lat, c.lng);
     var bk = MT.blok ? MT.blok.find(c.lat, c.lng) : '';
     $('aimCnt').textContent = aimCntText(bk);
-    aimPlace();
+    aimPlace(); aimRub();
   }
   function aimCntText(bk) { return 'Titik hari ini ' + maxSeq(today()) + '/' + MAXDAY + (aim.pts.length >= 2 ? ' · mode ukur' : '') + (bk ? ' · Blok ' + bk : ''); }
   function aimDraw() {
     if (!aim.lay) return;
-    aim.lay.clearLayers(); aim.labs = [];
+    aim.lay.clearLayers(); aim.labs = []; aim.rub = null;
     var i, tot = 0, pts = aim.pts;
     if (pts.length >= 2) L.polyline(pts, { color: BLUE, weight: 4, opacity: 0.95, interactive: false }).addTo(aim.lay);
     for (i = 0; i < pts.length; i++) L.circleMarker(pts[i], { radius: 7, color: BLUE, weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(aim.lay);
@@ -746,7 +764,7 @@
     $('v-map').classList.remove('aim');
     $('bMark').classList.remove('on'); $('bMark').setAttribute('aria-pressed', 'false');
     if (map) { map.off('move', aimTick); if (aim.lay) map.removeLayer(aim.lay); }
-    aim.lay = null; aim.labs = [];
+    aim.lay = null; aim.labs = []; aim.rub = null;
     render();
   }
   function aimPlus() { var c = map.getCenter(); aim.pts.push([c.lat, c.lng]); aimDraw(); }
