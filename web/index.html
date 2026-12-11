@@ -42,7 +42,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
           </div></div>
         <div class="h2">TRIP</div>
         <div id="monthList"></div>
-        <!-- My Trip · Versi 0.3.20 (angka ini dibaca oleh workflow, jangan dihapus) -->
+        <!-- My Trip · Versi 0.3.22 (angka ini dibaca oleh workflow, jangan dihapus) -->
       </div>
       <div id="dayView" style="display:none">
         <div class="row" style="margin-top:.5rem">
@@ -72,7 +72,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
           <path id="gTrack" fill="none" style="stroke:var(--sf)" stroke-width="22" stroke-linecap="round"/>
           <path id="gVal" fill="none" stroke="#3FD07A" stroke-width="22" stroke-linecap="round"/>
         </svg>
-        <div class="gnum"><b id="gNum">0</b><span>KM/JAM</span></div>
+        <div class="gnum"><b id="gNum">0</b><span>KM/JAM</span><em id="gRaw"></em></div>
       </div>
       <div class="stats">
         <div class="stat"><small>MAKS</small><b id="sMax">–</b><i>km/j</i></div>
@@ -97,7 +97,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
       <div id="pbBar">
         <div class="pbt" id="pbInfo">--:--:--</div>
         <div class="pbr"><button class="btn pri" id="pbPlay" aria-label="Putar atau jeda">▶</button><input type="range" id="pbSl" min="0" max="1000" value="0" aria-label="Posisi putar"><button class="btn" id="pbX">Tutup</button></div>
-        <div class="pbr"><button class="btn sm" data-m="1">×1</button><button class="btn sm" data-m="10">×10</button><button class="btn sm" data-m="60">×60</button></div>
+        <div class="pbr"><button class="btn sm" data-m="1">×1</button><button class="btn sm" data-m="10">×10</button><button class="btn sm" data-m="60">×60</button><button class="btn sm" id="pbSnd" aria-label="Suara mesin" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
       </div>
       <div id="aim" aria-hidden="true"><i></i></div>
       <div id="aimXY" role="button"><span id="aimTxt"></span><small id="aimCnt"></small></div>
@@ -164,7 +164,9 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <script src="js/pdfmap.js"></script>
 <script src="js/kml.js"></script>
 <script src="js/spido.js"></script>
+<script src="js/kalib.js"></script>
 <script src="js/lintasan.js"></script>
+<script src="js/mesin.js"></script>
 <script src="js/riwayat.js"></script>
 <script src="js/kode.js"></script>
 <script src="js/titik.js"></script>

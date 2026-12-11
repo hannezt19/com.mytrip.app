@@ -315,3 +315,31 @@ button,input,select{font-family:inherit;color:inherit}
 
 /* v0.3.20: mode Peta menutup satelit, latar polos */
 #map.pdfmode{background:#37474f}
+
+/* v0.3.21: kalibrasi dasbor + batas kecepatan */
+.gnum em{display:block;font-style:normal;font-size:.875rem;color:var(--tx2);letter-spacing:.04em;min-height:1.1em;margin-top:.125rem}
+#bLim{position:absolute;right:.25rem;bottom:.1rem;width:2.5rem;display:flex;flex-direction:column;align-items:center;gap:.125rem;background:none;border:0;padding:0;color:#8a949b;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#bLim .lc{width:2.5rem;height:2.5rem;border-radius:50%;border:2px solid #5b6870;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+#bLim.on{color:var(--acc)}
+#bLim.on .lc{border-color:var(--acc);box-shadow:0 0 .75rem rgba(0,212,255,.55)}
+#bLim small{font-size:.6875rem;font-weight:800;line-height:1;min-height:.6875rem}
+#spSheet .npl{display:block;margin:.75rem 0 .25rem}
+#spSheet .spb{width:3.25rem;height:3.25rem;padding:0;font-size:1.75rem;line-height:1}
+#spSheet .npn span{font-size:1rem;color:var(--tx2)}
+#spSheet .npn span b{font-size:2.5rem;color:var(--tx)}
+#spSheet .spc{display:flex;align-items:center;gap:.625rem;margin:.5rem 0;font-size:1rem;color:var(--tx)}
+#spSheet .spc input{width:1.375rem;height:1.375rem;accent-color:var(--acc)}
+#spSheet .spt{width:100%;height:3.125rem;margin-top:.25rem}
+#spSheet .spgw{text-align:center}
+#spSheet .spgw b{font-family:var(--cond);font-size:3.25rem;line-height:1;color:var(--tx)}
+#spSheet .spgw small{display:block;color:var(--tx2);font-size:.8125rem}
+#spSheet .sph{margin:.25rem 0 .5rem;font-size:.875rem}
+#spSheet .spgrid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+#spSheet .spk{height:4.25rem;border-radius:.875rem;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.125rem}
+#spSheet .spk b{font-family:var(--cond);font-size:1.75rem;line-height:1}
+#spSheet .spk small{font-size:.8125rem;color:var(--tx2)}
+#spSheet .spk.ok{border-color:var(--g)}
+#spSheet .spk.ok small{color:var(--g)}
+#spSheet .spr{flex:1;height:3.125rem;background:var(--r);border-color:var(--r);color:#fff}
+#spSheet .row .pri{flex:1;height:3.125rem}
+#spSheet>div{max-height:92vh;overflow-y:auto}
