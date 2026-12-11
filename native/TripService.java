@@ -52,7 +52,7 @@ public class TripService extends Service implements LocationListener {
     static final int MIN_SEG_PTS = 5;
 
     interface Listener {
-        void onFix(long t, double lat, double lng, float speedMs, float acc);
+        void onFix(long t, double lat, double lng, float speedMs, float acc, float rawMs);
 
         void onState();
     }
@@ -174,6 +174,42 @@ public class TripService extends Service implements LocationListener {
         }
     }
 
+    /** Kalibrasi dasbor: GPS (km/j) -> angka dasbor (km/j). s = "g20,g40,g60,g80", kosong = GPS asli. Harus sama dengan MT.dash di JS. */
+    static double dashOf(String s, double g) {
+        if (s == null || s.length() == 0 || g <= 0) return g;
+        String[] a = s.split(",");
+        double[] gx = new double[5];
+        double[] dy = new double[5];
+        int n = 1;
+        for (int i = 0; i < a.length && i < 4; i++) {
+            double v;
+            try {
+                v = Double.parseDouble(a[i].trim());
+            } catch (Exception e) {
+                continue;
+            }
+            if (v > 0 && v > gx[n - 1]) {
+                gx[n] = v;
+                dy[n] = 20.0 * (i + 1);
+                n++;
+            }
+        }
+        if (n == 1) return g;
+        for (int i = 1; i < n; i++) {
+            if (g <= gx[i]) return dy[i - 1] + (g - gx[i - 1]) * (dy[i] - dy[i - 1]) / (gx[i] - gx[i - 1]);
+        }
+        double sl = (dy[n - 1] - dy[n - 2]) / (gx[n - 1] - gx[n - 2]);
+        if (sl < 0.5) sl = 1.0;
+        return dy[n - 1] + (g - gx[n - 1]) * sl;
+    }
+
+    /** Tambahan jarak antar dua titik: kecepatan dasbor x selang waktu bila selang <= 10 detik, selain itu jarak garis lurus. */
+    static double legDist(double d, double dt, float v) {
+        if (dt <= 0) return 0;
+        if (dt <= 10.0) return v * dt;
+        return d / dt * 3.6 < 250.0 ? d : 0;
+    }
+
     /** Hitung ringkasan dari berkas CSV. null bila terlalu pendek. */
     static JSONObject scan(File f, String id) {
         BufferedReader br = null;
@@ -195,7 +231,7 @@ public class TripService extends Service implements LocationListener {
                     if (n > 0) {
                         double d = haversine(plat, plng, la, lo);
                         double dt = (t - pt) / 1000.0;
-                        if (dt > 0 && d / dt * 3.6 < 250.0) dist += d;
+                        dist += legDist(d, dt, v);
                     }
                     if (acc <= ACC_GOOD && v * 3.6f <= 250f && v * 3.6f > max) max = v * 3.6f;
                     if (p.length >= 7 && "1".equals(p[6].trim())) mockN++;
@@ -290,6 +326,7 @@ public class TripService extends Service implements LocationListener {
     public void onCreate() {
         super.onCreate();
         pr = getSharedPreferences("mytrip", MODE_PRIVATE);
+        if (pr.getBoolean("limOn", false)) SpeedAlert.warm(this);
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         createChannel();
     }
@@ -432,21 +469,47 @@ public class TripService extends Service implements LocationListener {
         prevT = t;
         prevLat = lat;
         prevLng = lng;
+        // kalibrasi dasbor: angka yang dicatat dan ditampilkan; GPS asli (v) tetap dipakai untuk semua pemicu
+        float vD = (float) (dashOf(pr.getString("kal", ""), v * 3.6) / 3.6);
         Listener l = listener;
         if (l != null) {
             try {
-                l.onFix(t, lat, lng, v, acc);
+                l.onFix(t, lat, lng, vD, acc, v);
             } catch (Throwable ignored) {
             }
         }
+        if (session && "rec".equals(state)) checkLimit(vD * 3.6, acc);
         if (!session || acc > ACC_MAX) return;
         double alt = loc.hasAltitude() ? loc.getAltitude() : 0.0;
-        double[] p = new double[]{t, lat, lng, v, acc, alt, isMockLoc(loc) ? 1.0 : 0.0};
+        double[] p = new double[]{t, lat, lng, v, acc, alt, isMockLoc(loc) ? 1.0 : 0.0, vD};
         if ("rec".equals(state)) onRec(p); else onWait(p);
         long now = System.currentTimeMillis();
         if (now - lastNotifT > 15000L) {
             lastNotifT = now;
             updateNotif();
+        }
+    }
+
+    // ---------- peringatan batas kecepatan ----------
+    private boolean overWas = false;
+    private long lastOverAlert = 0L;
+
+    private void checkLimit(double dashKmh, float acc) {
+        if (!pr.getBoolean("limOn", false)) {
+            overWas = false;
+            return;
+        }
+        if (acc > 30f) return;
+        int lim = pr.getInt("lim", 58);
+        if (Math.round(dashKmh) > lim) {
+            long now = System.currentTimeMillis();
+            if (!overWas || now - lastOverAlert >= 30000L) {
+                overWas = true;
+                lastOverAlert = now;
+                SpeedAlert.play(this);
+            }
+        } else {
+            overWas = false;
         }
     }
 
@@ -531,12 +594,12 @@ public class TripService extends Service implements LocationListener {
         if (wr == null) return;
         long t = (long) p[0];
         double lat = p[1], lng = p[2];
-        float v = (float) p[3], acc = (float) p[4];
+        float v = (float) (p.length > 7 ? p[7] : p[3]), acc = (float) p[4]; // p[7] = kecepatan dasbor (m/s); p[3] = GPS asli
         if (nPts > 0 && t <= lastT) return;
         if (nPts > 0) {
             double d = haversine(lastLat, lastLng, lat, lng);
             double dt = (t - lastT) / 1000.0;
-            if (dt > 0 && d / dt * 3.6 < 250.0) segDist += d;
+            segDist += legDist(d, dt, v);
         }
         if (acc <= ACC_GOOD && v * 3.6f <= 250f && v * 3.6f > segMax) segMax = v * 3.6f;
         try {

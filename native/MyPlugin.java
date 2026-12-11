@@ -65,12 +65,13 @@ public class MyPlugin extends Plugin {
     public void load() {
         TripService.listener = new TripService.Listener() {
             @Override
-            public void onFix(long t, double lat, double lng, float speedMs, float acc) {
+            public void onFix(long t, double lat, double lng, float speedMs, float acc, float rawMs) {
                 JSObject o = new JSObject();
                 o.put("t", t);
                 o.put("lat", lat);
                 o.put("lng", lng);
                 o.put("v", speedMs);
+                o.put("vr", rawMs);
                 o.put("acc", acc);
                 notifyListeners("fix", o);
             }
@@ -110,6 +111,34 @@ public class MyPlugin extends Plugin {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** Tabel kalibrasi dasbor: "g20,g40,g60,g80" (kosong = GPS asli). */
+    @PluginMethod
+    public void setKal(PluginCall call) {
+        String kal = call.getString("kal", "");
+        getContext().getSharedPreferences("mytrip", Context.MODE_PRIVATE).edit().putString("kal", kal == null ? "" : kal).apply();
+        call.resolve();
+    }
+
+    /** Peringatan batas kecepatan: nyala/mati dan batas (km/j). */
+    @PluginMethod
+    public void setLimit(PluginCall call) {
+        Boolean on = call.getBoolean("on", false);
+        Integer kmh = call.getInt("kmh", 58);
+        getContext().getSharedPreferences("mytrip", Context.MODE_PRIVATE).edit()
+                .putBoolean("limOn", on != null && on)
+                .putInt("lim", kmh == null ? 58 : Math.max(5, Math.min(200, kmh))).apply();
+        if (on != null && on) SpeedAlert.warm(getContext());
+        call.resolve();
+    }
+
+    /** Tombol "Coba suara". */
+    @PluginMethod
+    public void speedAlertTest(PluginCall call) {
+        SpeedAlert.warm(getContext());
+        SpeedAlert.play(getContext());
+        call.resolve();
     }
 
     /** Buka titik di aplikasi peta (Google Maps) lewat intent geo:. */
