@@ -616,7 +616,7 @@
     }
     var pl = m.own ? '' : psLines(m);
     h += '<div class="mc2 dtr"><span>' + (m.src === 'peta' ? 'Ditandai di peta' : 'Akurasi <b class="' + accCls(m.acc) + '">±' + m.acc + ' m</b>') + ' · ' + dt(m.t) + '</span>' + (pl ? '<button class="psb' + (psOpen === m.id ? ' on' : '') + '" data-a="ps" aria-expanded="' + (psOpen === m.id) + '" aria-label="Perkiraan lokasi pengirim"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '') + '</div>';
-    if (pl && psOpen === m.id) h += '<div class="psx">' + pl + '<small>dari titik ini menuju pengirim</small></div>';
+    if (pl && psOpen === m.id) h += '<div class="psx">' + pl + '</div>';
     if (m.blok) h += '<div class="mc2">Blok ' + esc(m.blok) + '</div>';
     h += '<div class="mc2">' + esc(statusFull(m)) + '</div>';
     if (m.flag) h += '<div class="mcwarn r">' + esc(FLAGTXT[m.flag] || 'Data tidak cocok') + '</div>';

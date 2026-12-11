@@ -392,6 +392,7 @@
       var tr = p.slice(0, lo + 1).map(function (q) { return [q.lat, q.lng]; }); tr.push(ll);
       if (!s.trail) s.trail = L.polyline(tr, { color: '#00D4FF', weight: 8, opacity: .95, interactive: false }).addTo(map); else s.trail.setLatLngs(tr);
     }
+    s.kmh = (a.v + (b.v - a.v) * k) * 3.6; // untuk suara mesin
     pbFollow(ll, full);
     $('pbInfo').textContent = MT.hms(tt) + ' · ' + Math.round((a.v + (b.v - a.v) * k) * 3.6) + ' km/j · Trip ' + (i + 1) + '/' + s.seq.length;
     if (!s.drag) $('pbSl').value = s.total ? Math.round(pos / s.total * 1000) : 0;
@@ -410,6 +411,7 @@
     cancelAnimationFrame(s.raf);
     if (on) { if (s.pos >= s.total) s.pos = 0; s.raf = requestAnimationFrame(pbFrame); }
   }
+  MT.pbNow = function () { return pb ? { on: true, playing: !!pb.playing, kmh: pb.kmh || 0, mult: pb.mult || 1 } : { on: false }; };
   function pbClose() {
     if (!pb) return;
     cancelAnimationFrame(pb.raf);

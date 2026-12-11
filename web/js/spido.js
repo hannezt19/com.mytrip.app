@@ -82,6 +82,7 @@
   MT.initSpido = function () {
     drawGauge(0); render(); daySum();
     MT.P.addListener('fix', function (f) {
+      if (f.vr == null) { f.vr = f.v; if (MT.dash) f.v = MT.dash(f.v * 3.6) / 3.6; } // mode uji: dasbor dihitung di JS
       MT.lastFix = f;
       if (MT.S.session && MT.S.state === 'rec') {
         // statistik jalan memakai status asli dari native; angka kecepatan dari fix
