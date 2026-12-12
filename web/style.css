@@ -361,3 +361,9 @@ button,input,select{font-family:inherit;color:inherit}
 #map.rotmode{touch-action:none;transition:transform .9s linear}
 #map.rotmode #blokCv{display:none}
 #map.rotmode .pin .pw{transform:rotate(var(--ur,0deg));transform-origin:48px 30px;transition:transform .9s linear}
+
+/* v0.3.25 panel kecepatan di Lintasan saat merekam */
+#sInd{display:none;position:absolute;z-index:500;right:.625rem;top:3.6rem;min-width:5.5rem;background:#000;color:#3FD07A;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:.75rem;padding:.2rem .7rem .3rem;text-align:center;pointer-events:none}
+#v-map.rec #sInd{display:block}
+#sInd b{display:block;font-family:var(--cond);font-weight:700;font-size:2.5rem;line-height:1.05;font-variant-numeric:tabular-nums}
+#sInd small{display:block;font-size:.75rem;color:#cfd8dc;letter-spacing:.06em;line-height:1}
