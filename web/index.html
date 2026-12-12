@@ -42,7 +42,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
           </div></div>
         <div class="h2">TRIP</div>
         <div id="monthList"></div>
-        <!-- My Trip · Versi 0.3.23 (angka ini dibaca oleh workflow, jangan dihapus) -->
+        <!-- My Trip · Versi 0.3.24 (angka ini dibaca oleh workflow, jangan dihapus) -->
       </div>
       <div id="dayView" style="display:none">
         <div class="row" style="margin-top:.5rem">
@@ -94,6 +94,8 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
       <div id="accPill"></div>
       <div id="pdfProg"></div>
       <div id="mapChip"></div>
+      <div id="zInd" aria-live="off"></div>
+      <div id="rotAttr"></div>
       <div id="pbBar">
         <div class="pbt" id="pbInfo">--:--:--</div>
         <div class="pbr"><button class="btn pri" id="pbPlay" aria-label="Putar atau jeda">▶</button><input type="range" id="pbSl" min="0" max="1000" value="0" aria-label="Posisi putar"><button class="btn" id="pbX">Tutup</button></div>
@@ -115,9 +117,14 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
       <div id="mstack">
         <button class="mbtn" id="bMark" aria-pressed="false" aria-label="Tandai posisi saya"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 21s-6-5.7-6-10.5a6 6 0 0 1 12 0C18 15.3 12 21 12 21z"/><path d="M12 8v5M9.5 10.5h5"/></svg><span>Tandai</span></button>
         <button class="mbtn" id="bCam" aria-label="Kamera"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+        <button class="mbtn rbtn" id="bFol" aria-pressed="false" aria-label="Ikuti posisi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 17-7-4-7 4z"/></svg><span>Ikuti</span></button>
+        <button class="mbtn rbtn" id="bAwk" aria-pressed="false" aria-label="Layar tetap menyala"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Menyala</span></button>
         <button class="mbtn" id="bLoc" aria-label="Lokasi saya"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
         <button class="mbtn" id="bTool" aria-label="Alat peta"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Alat</span></button>
-        <button class="mbtn big" id="bPdf" aria-pressed="false">Peta</button>
+        <div id="mprow">
+          <button class="mbtn" id="bCmp" aria-pressed="true" aria-label="Kompas: arah peta"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><g class="nd"><path d="M12 4l3 8h-6z" fill="#FF5B50" stroke="none"/><path d="M12 20l-3-8h6z" fill="currentColor" stroke="none"/></g></svg></button>
+          <button class="mbtn big" id="bPdf" aria-pressed="false">Peta</button>
+        </div>
       </div>
     </section>
 
@@ -167,6 +174,7 @@ setTimeout(function(){if(!window.MT||!window.MT.tab){show('Aplikasi belum mulai.
 <script src="js/kalib.js"></script>
 <script src="js/lintasan.js"></script>
 <script src="js/mesin.js"></script>
+<script src="js/ikuti.js"></script>
 <script src="js/riwayat.js"></script>
 <script src="js/kode.js"></script>
 <script src="js/titik.js"></script>

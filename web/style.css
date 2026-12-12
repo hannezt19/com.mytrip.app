@@ -343,3 +343,21 @@ button,input,select{font-family:inherit;color:inherit}
 #spSheet .spr{flex:1;height:3.125rem;background:var(--r);border-color:var(--r);color:#fff}
 #spSheet .row .pri{flex:1;height:3.125rem}
 #spSheet>div{max-height:92vh;overflow-y:auto}
+
+/* v0.3.24 mode ikut saat merekam */
+#bFol,#bAwk,#bCmp{display:none}
+#v-map.rec #bFol,#v-map.rec #bAwk{display:flex}
+#v-map.rec:not(.pdfm) #bCmp{display:flex}
+#v-map.rec #bLoc,#v-map.rec #bTool{display:none}
+.mbtn.rbtn{gap:0}
+.mbtn.rbtn span{font-size:.6875rem;line-height:1}
+#mprow{position:relative;width:4.25rem;height:4rem;display:flex;align-items:center;justify-content:center}
+#bCmp{position:absolute;right:100%;margin-right:.75rem;top:50%;margin-top:-1.75rem}
+#bCmp .nd{transform-origin:12px 12px;transition:transform .9s linear}
+#zInd{display:none;position:absolute;z-index:500;right:.625rem;top:.5rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:.75rem;padding:.35rem .7rem;font-family:var(--cond);font-weight:700;font-size:1.0625rem;pointer-events:none}
+#v-map.rec #zInd{display:block}
+#rotAttr{display:none;position:absolute;z-index:490;left:.4rem;bottom:.1rem;font-size:.5625rem;color:#fff;opacity:.75;text-shadow:0 0 3px #000;pointer-events:none;max-width:60%}
+#v-map.rot #rotAttr{display:block}
+#map.rotmode{touch-action:none;transition:transform .9s linear}
+#map.rotmode #blokCv{display:none}
+#map.rotmode .pin .pw{transform:rotate(var(--ur,0deg));transform-origin:48px 30px;transition:transform .9s linear}
