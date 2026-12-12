@@ -751,6 +751,7 @@
     var mp = MT.lintasan.map(); if (!mp) return;
     map = map || mp;
     selId = null; panel = 'none'; aim.on = true; aim.pts = [];
+    if (MT.ikuti) MT.ikuti.aim(true);
     $('bMark').classList.add('on'); $('bMark').setAttribute('aria-pressed', 'true');
     if (ll) mp.setView(ll, Math.max(mp.getZoom(), 18), { animate: false });
     $('v-map').classList.add('aim');
@@ -761,6 +762,7 @@
   function aimClose() {
     if (!aim.on) return;
     aim.on = false; aim.pts = [];
+    if (MT.ikuti) MT.ikuti.aim(false);
     $('v-map').classList.remove('aim');
     $('bMark').classList.remove('on'); $('bMark').setAttribute('aria-pressed', 'false');
     if (map) { map.off('move', aimTick); if (aim.lay) map.removeLayer(aim.lay); }

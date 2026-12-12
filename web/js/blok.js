@@ -366,6 +366,13 @@
     },
     pick: pick, importBytes: importBytes, importObj: importObj,
     setPdfMode: function (v) { pdfMode = !!v; schedule(); },
+    // garis luar semua blok: [[selatan, barat], [utara, timur]] atau null bila belum ada data blok
+    extent: function () {
+      if (!D || !D.blocks || !D.blocks.length) return null;
+      var s = 90, w = 180, n = -90, e = -180, i, b;
+      for (i = 0; i < D.blocks.length; i++) { b = D.blocks[i].b; if (b[0] < s) s = b[0]; if (b[1] < w) w = b[1]; if (b[2] > n) n = b[2]; if (b[3] > e) e = b[3]; }
+      return [[s, w], [n, e]];
+    },
     nmax: NMAX, sniff: sniff, fromB64: fromB64,
     onChange: function (f) { cbs.push(f); },
     attach: function (m) {
