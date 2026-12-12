@@ -34,6 +34,13 @@
   function zText(z) { var s = (Math.round(z * 2) / 2).toFixed(1).replace('.', ','); return s.replace(/,0$/, ''); }
   function zUpd() { var m = mp(), e = $('zInd'); if (m && e) e.textContent = 'Zoom ' + zText(m.getZoom()); }
 
+  // ---------- panel kecepatan (angka dasbor) ----------
+  function speedShow(f) {
+    var e = $('sInd'), b = e && e.firstChild; if (!b) return;
+    var k = Math.max(0, Math.round((f && f.v || 0) * 3.6));
+    b.textContent = k; e.style.color = MT.zoneColor(k);
+  }
+
   // ---------- putaran peta ----------
   function geom() {
     var v = $('v-map'), W = v && v.clientWidth, Ht = v && v.clientHeight;
@@ -176,7 +183,7 @@
     btns();
   }
   function recStop() {
-    fol = false; manualOff = false;
+    fol = false; manualOff = false; speedShow(null);
     setAwake(false);
     setRotated(false); H = 0;
     classes(); btns();
@@ -213,6 +220,7 @@
     if ((b = $('bFol'))) b.onclick = folTap;
     if ((b = $('bAwk'))) b.onclick = function () { setAwake(!awk); MT.toast(awk ? 'Layar tetap menyala selama merekam' : 'Layar boleh padam', 1800); };
     if ((b = $('bCmp'))) b.onclick = compassTap;
+    MT.on('fix', speedShow);
     MT.on('state', function () {
       var r = recOn();
       if (r !== wasRec) { wasRec = r; if (r) recStart(); else recStop(); }
