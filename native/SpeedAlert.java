@@ -18,7 +18,7 @@ import java.util.Locale;
 
 /**
  * Peringatan batas kecepatan: nada "ding-dong" ala bandara (disintesis, tanpa berkas suara),
- * lalu suara "Anda melewati batas kecepatan" (TTS bawaan Android), plus getar.
+ * lalu suara "Anda melewati batas kecepatan" (TTS bawaan Android), ding-dong penutup, plus getar.
  * Memakai volume media; musik yang sedang berputar dikecilkan sebentar (audio focus).
  */
 final class SpeedAlert {
@@ -86,12 +86,12 @@ final class SpeedAlert {
 
                                 @Override
                                 public void onDone(String id) {
-                                    abandonFocus(app);
+                                    finish(app);
                                 }
 
                                 @Override
                                 public void onError(String id) {
-                                    abandonFocus(app);
+                                    finish(app);
                                 }
                             });
                             ttsReady = true;
@@ -110,7 +110,7 @@ final class SpeedAlert {
         final Context app = c.getApplicationContext();
         long now = System.currentTimeMillis();
         if (now < busyUntil) return;
-        busyUntil = now + 4500L;
+        busyUntil = now + 9000L;
         if (tone == null) tone = makeTone();
         MAIN.post(new Runnable() {
             @Override
@@ -131,15 +131,33 @@ final class SpeedAlert {
     private static void speak(Context app) {
         if (tts == null || !ttsReady) {
             warm(app);
-            abandonFocus(app);
+            finish(app);
             return;
         }
         try {
             int r = tts.speak(ttsId ? TXT_ID : TXT_EN, TextToSpeech.QUEUE_FLUSH, null, "mt-limit");
-            if (r != TextToSpeech.SUCCESS) abandonFocus(app);
+            if (r != TextToSpeech.SUCCESS) finish(app);
         } catch (Throwable e) {
-            abandonFocus(app);
+            finish(app);
         }
+    }
+
+    /** Penutup: ding-dong sekali lagi sesudah ucapan, baru lepas audio focus. */
+    private static void finish(final Context app) {
+        MAIN.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                playTone();
+                long ms = (long) (tone.length * 1000.0 / RATE) + 200L;
+                busyUntil = System.currentTimeMillis() + ms;
+                MAIN.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        abandonFocus(app);
+                    }
+                }, ms);
+            }
+        }, 250L);
     }
 
     private static void requestFocus(Context app) {
