@@ -133,6 +133,25 @@ public class MyPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Layar tetap menyala selama aplikasi terbuka (tombol Menyala saat merekam). */
+    @PluginMethod
+    public void keepAwake(final PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        final Activity a = getActivity();
+        if (a == null) { call.resolve(); return; }
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (on) a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else a.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } catch (Throwable ignored) {
+                }
+                call.resolve();
+            }
+        });
+    }
+
     /** Tombol "Coba suara". */
     @PluginMethod
     public void speedAlertTest(PluginCall call) {
