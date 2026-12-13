@@ -7,9 +7,16 @@
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var cal = lsGet('mt_cal', [0, 0, 0, 0]);
-  if (!Array.isArray(cal) || cal.length !== 4) cal = [0, 0, 0, 0];
-  cal = cal.map(function (x) { x = +x; return x > 0 && isFinite(x) ? x : 0; });
+  // Kalibrasi bawaan (hasil uji dasbor Fortuner, Innova, dan unit lain): GPS saat dasbor 20/40/60/80.
+  // Harus sama dengan DEF_KAL di TripService.java.
+  var DEF = [17.8, 36.9, 54.8, 73.2];
+  var stored = lsGet('mt_cal', null);
+  var mode = 'def'; // 'def' = bawaan, 'own' = kalibrasi sendiri, 'off' = GPS asli
+  var cal = DEF.slice();
+  if (Array.isArray(stored) && stored.length === 4) {
+    cal = stored.map(function (x) { x = +x; return x > 0 && isFinite(x) ? x : 0; });
+    mode = cal.some(function (x) { return x > 0; }) ? 'own' : 'off';
+  }
   var showRaw = lsGet('mt_calgps', false) === true;
   var lim = lsGet('mt_lim', null);
   if (!lim || typeof lim !== 'object') lim = { on: false, kmh: 58 };
@@ -37,7 +44,9 @@
     call('setKal', { kal: calOn() ? cal.join(',') : '' });
     call('setLimit', { on: lim.on, kmh: lim.kmh });
   }
-  function saveCal() { lsSet('mt_cal', cal); sync(); }
+  function saveCal() { if (mode === 'def') mode = 'own'; lsSet('mt_cal', cal); sync(); }
+  function toDefault() { try { localStorage.removeItem('mt_cal'); } catch (e) {} cal = DEF.slice(); mode = 'def'; sync(); }
+  function toOff() { cal = [0, 0, 0, 0]; mode = 'off'; lsSet('mt_cal', cal); sync(); }
   function saveLim() { lsSet('mt_lim', lim); sync(); drawBtn(); }
 
   // penyangga GPS asli (stabilitas kalibrasi)
@@ -76,6 +85,7 @@
     $('spLim').textContent = lim.kmh;
     $('spOn').checked = lim.on;
     $('spRaw').checked = showRaw;
+    $('spMode').textContent = mode === 'def' ? 'Memakai kalibrasi bawaan.' : mode === 'own' ? 'Memakai kalibrasi sendiri.' : 'Kalibrasi mati: memakai GPS asli.';
     PTS.forEach(function (T, i) {
       var b = sheet.querySelector('[data-k="' + i + '"]');
       b.querySelector('small').textContent = cal[i] > 0 ? 'GPS ' + f1(cal[i]) + ' ✓' : 'belum';
@@ -95,11 +105,13 @@
       '<label class="spc"><input type="checkbox" id="spOn"> Peringatan nyala</label>' +
       '<button class="btn spt" data-a="test">Coba suara</button>' +
       '<span class="npl">KALIBRASI DASBOR</span>' +
+      '<p class="sph" id="spMode"></p>' +
       '<div class="spgw"><b id="spG">–</b><small>km/j GPS asli</small></div>' +
       '<p class="sph">Saat dasbor menunjukkan angka di bawah dan kecepatan stabil, ketuk tombol angka itu. Perekaman harus menyala.</p>' +
       '<div class="spgrid">' + PTS.map(function (T, i) { return '<button class="spk" data-k="' + i + '"><b>' + T + '</b><small>belum</small></button>'; }).join('') + '</div>' +
       '<label class="spc"><input type="checkbox" id="spRaw"> Tampilkan angka GPS kecil di Spidometer</label>' +
-      '<div class="row" style="margin-top:.625rem"><button class="btn spr" data-a="reset">Reset</button><button class="btn pri" data-a="close">Selesai</button></div>' +
+      '<div class="row" style="margin-top:.625rem"><button class="btn spr" data-a="def">Kembali ke bawaan</button><button class="btn spr" data-a="off">Matikan kalibrasi</button></div>' +
+      '<div class="row" style="margin-top:.5rem"><button class="btn pri" data-a="close">Selesai</button></div>' +
       '</div>';
     d.onclick = function (e) {
       var t = e.target;
@@ -110,9 +122,13 @@
       var w = a.getAttribute('data-a');
       if (w === 'close') close();
       else if (w === 'test') { if (!call('speedAlertTest', {})) MT.toast('Suara peringatan hanya tersedia di aplikasi', 3000); }
-      else if (w === 'reset') {
-        MT.confirm('Reset kalibrasi?', 'Angka dasbor kembali memakai GPS asli. Data yang sudah tercatat tidak berubah.', 'Reset', function () {
-          cal = [0, 0, 0, 0]; saveCal(); drawSheet(); MT.toast('Kalibrasi direset', 2500);
+      else if (w === 'def') {
+        MT.confirm('Kembali ke bawaan?', 'Kalibrasi sendiri diganti angka bawaan. Data yang sudah tercatat tidak berubah.', 'Kembali', function () {
+          toDefault(); drawSheet(); MT.toast('Memakai kalibrasi bawaan', 2500);
+        }, true);
+      } else if (w === 'off') {
+        MT.confirm('Matikan kalibrasi?', 'Angka kecepatan memakai GPS asli, tanpa penyesuaian dasbor. Data yang sudah tercatat tidak berubah.', 'Matikan', function () {
+          toOff(); drawSheet(); MT.toast('Kalibrasi mati, memakai GPS asli', 2500);
         }, true);
       }
     };

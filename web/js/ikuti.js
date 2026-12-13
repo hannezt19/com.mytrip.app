@@ -37,7 +37,7 @@
   // ---------- panel kecepatan (angka dasbor) ----------
   function speedShow(f) {
     var e = $('sInd'), b = e && e.firstChild; if (!b) return;
-    var k = Math.max(0, Math.round((f && f.v || 0) * 3.6));
+    var k = MT.hys ? MT.hys(Math.max(0, (f && f.v || 0) * 3.6)) : Math.round(Math.max(0, (f && f.v || 0) * 3.6));
     b.textContent = k; e.style.color = MT.zoneColor(k);
   }
 

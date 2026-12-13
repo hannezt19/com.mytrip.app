@@ -31,6 +31,25 @@
     drawGauge(shown);
     raf = shown === target ? 0 : requestAnimationFrame(anim);
   }
+  // Angka bulat yang tampil hanya berganti bila nilai halus melewati angka tampil sebesar 0,65 (tidak bolak-balik 49-51)
+  var hv = 0;
+  MT.hys = function (k) {
+    if (!(k >= 0.5)) { hv = 0; return 0; }
+    if (Math.abs(k - hv) >= 0.65) hv = Math.round(k);
+    return hv;
+  };
+  // Peredam kecepatan (km/j dasbor); harus sama dengan TripService.smoothDash. Dipakai hanya di mode uji (tanpa native).
+  var sm = 0, smT = 0;
+  MT.smooth = function (dashKmh, gpsKmh, t) {
+    if (gpsKmh < 1) { sm = 0; smT = t; return 0; }
+    var dt = smT > 0 ? (t - smT) / 1000 : 99;
+    smT = t;
+    if (dt <= 0) return sm;
+    if (dt > 5) { sm = dashKmh; return sm; }
+    var tau = Math.abs(dashKmh - sm) > 8 ? 0.7 : 2.0;
+    sm += (dashKmh - sm) * (1 - Math.exp(-dt / tau));
+    return sm;
+  };
   function setSpeed(k) { target = k; if (!raf) raf = requestAnimationFrame(anim); }
 
   function stats() {
@@ -71,7 +90,7 @@
     if (!o) return;
     var prev = MT.S;
     MT.S = o;
-    if (!o.session || o.state !== 'rec') { if (o.state === 'wait' || !o.session) setSpeed(0); }
+    if (!o.session || o.state !== 'rec') { if (o.state === 'wait' || !o.session) setSpeed(MT.hys(0)); }
     if (lastSeg !== o.segId) { if (lastSeg) { daySum(); MT.emit('trips'); } lastSeg = o.segId; }
     if (prev.state !== o.state || prev.session !== o.session) MT.emit('state', o);
     render();
@@ -82,12 +101,12 @@
   MT.initSpido = function () {
     drawGauge(0); render(); daySum();
     MT.P.addListener('fix', function (f) {
-      if (f.vr == null) { f.vr = f.v; if (MT.dash) f.v = MT.dash(f.v * 3.6) / 3.6; } // mode uji: dasbor dihitung di JS
+      if (f.vr == null) { f.vr = f.v; var dk = MT.dash ? MT.dash(f.v * 3.6) : f.v * 3.6; f.v = MT.smooth(dk, f.v * 3.6, f.t || Date.now()) / 3.6; } // mode uji: dasbor dihitung di JS
       MT.lastFix = f;
       if (MT.S.session && MT.S.state === 'rec') {
         // statistik jalan memakai status asli dari native; angka kecepatan dari fix
-        setSpeed(Math.max(0, f.v * 3.6));
-      } else setSpeed(0);
+        setSpeed(MT.hys(Math.max(0, f.v * 3.6)));
+      } else setSpeed(MT.hys(0));
       MT.emit('fix', f);
       stats();
     });
