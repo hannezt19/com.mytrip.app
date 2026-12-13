@@ -174,6 +174,31 @@ public class TripService extends Service implements LocationListener {
         }
     }
 
+    /** Kalibrasi bawaan (GPS saat dasbor 20/40/60/80). Dipakai bila aplikasi belum pernah mengirim pengaturan. Harus sama dengan DEF di kalib.js. */
+    static final String DEF_KAL = "17.8,36.9,54.8,73.2";
+
+    // peredam kecepatan: rata-rata bergerak ~2 dtk, cepat (~0,7 dtk) bila selisih >8 km/j, nol bila GPS <1 km/j. Sama dengan MT.smooth di JS.
+    private double smKmh = 0;
+    private long smT = 0;
+
+    double smoothDash(double dashKmh, double gpsKmh, long t) {
+        if (gpsKmh < 1.0) {
+            smKmh = 0;
+            smT = t;
+            return 0;
+        }
+        double dt = smT > 0 ? (t - smT) / 1000.0 : 99.0;
+        smT = t;
+        if (dt <= 0) return smKmh;
+        if (dt > 5.0) {
+            smKmh = dashKmh;
+            return smKmh;
+        }
+        double tau = Math.abs(dashKmh - smKmh) > 8.0 ? 0.7 : 2.0;
+        smKmh += (dashKmh - smKmh) * (1.0 - Math.exp(-dt / tau));
+        return smKmh;
+    }
+
     /** Kalibrasi dasbor: GPS (km/j) -> angka dasbor (km/j). s = "g20,g40,g60,g80", kosong = GPS asli. Harus sama dengan MT.dash di JS. */
     static double dashOf(String s, double g) {
         if (s == null || s.length() == 0 || g <= 0) return g;
@@ -470,7 +495,8 @@ public class TripService extends Service implements LocationListener {
         prevLat = lat;
         prevLng = lng;
         // kalibrasi dasbor: angka yang dicatat dan ditampilkan; GPS asli (v) tetap dipakai untuk semua pemicu
-        float vD = (float) (dashOf(pr.getString("kal", ""), v * 3.6) / 3.6);
+        double dRaw = dashOf(pr.contains("kal") ? pr.getString("kal", "") : DEF_KAL, v * 3.6);
+        float vD = (float) (smoothDash(dRaw, v * 3.6, t) / 3.6);
         Listener l = listener;
         if (l != null) {
             try {
