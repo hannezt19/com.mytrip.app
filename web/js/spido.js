@@ -69,6 +69,7 @@
     var t = '';
     if (!s.session) t = 'Belum merekam';
     else if (s.state === 'rec') t = '<b>Merekam</b> · trip berjalan';
+    else if (s.siaga) t = '<b>Siaga hemat</b> · merekam lagi otomatis saat bergerak';
     else t = '<b>Menunggu bergerak</b> · trip baru otomatis dimulai';
     $('stLine').innerHTML = t;
     var w = '';
