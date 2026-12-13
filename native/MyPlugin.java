@@ -288,6 +288,7 @@ public class MyPlugin extends Plugin {
         o.put("max", TripService.segMax);
         o.put("t0", TripService.segT0);
         o.put("gps", TripService.gpsOn);
+        o.put("siaga", TripService.siaga);
         o.put("permission", hasLocation());
         return o;
     }

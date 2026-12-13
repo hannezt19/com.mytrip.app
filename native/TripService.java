@@ -1,5 +1,6 @@
 package com.mytrip.app;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -9,10 +10,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
+import android.hardware.TriggerEvent;
+import android.hardware.TriggerEventListener;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.Looper;
@@ -42,6 +48,7 @@ public class TripService extends Service implements LocationListener {
 
     static final String ACT_START = "com.mytrip.app.START";
     static final String ACT_STOP = "com.mytrip.app.STOP";
+    static final String ACT_CHECK = "com.mytrip.app.CHECK"; // cek berkala saat siaga (dari alarm)
 
     static final long STILL_MS = 120000L;   // berhenti lebih dari 2 menit: potongan ditutup
     static final float MOVE_KMH = 3f;       // di atas ini dianggap bergerak
@@ -65,6 +72,7 @@ public class TripService extends Service implements LocationListener {
     static volatile float segMax = 0;
     static volatile long segT0 = 0;
     static volatile boolean gpsOn = true;
+    static volatile boolean siaga = false; // siaga hemat baterai (state tetap "wait")
 
     private static final Object LOCK = new Object();
 
@@ -335,6 +343,20 @@ public class TripService extends Service implements LocationListener {
     private SharedPreferences pr;
     private long interval = 0;
 
+    // siaga hemat baterai
+    private final Siaga sg = new Siaga();
+    private Handler hd;
+    private SensorManager sman;
+    private Sensor sigS;
+    private TriggerEventListener trig;
+    private static final long FALLBACK_MS = 20000L; // tanpa sensor gerak: GPS dijarangkan
+    private final Runnable winEnd = new Runnable() {
+        @Override
+        public void run() {
+            if (session && "wait".equals(state) && !siaga) goSiaga();
+        }
+    };
+
     private BufferedWriter wr = null;
     private long lastFlush = 0, lastLogT = 0, lastMoveT = 0, lastNotifT = 0;
     private double lastLat = 0, lastLng = 0;
@@ -353,6 +375,13 @@ public class TripService extends Service implements LocationListener {
         pr = getSharedPreferences("mytrip", MODE_PRIVATE);
         if (pr.getBoolean("limOn", false)) SpeedAlert.warm(this);
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        hd = new Handler(Looper.getMainLooper());
+        try {
+            sman = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            sigS = sman == null ? null : sman.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
+        } catch (Throwable t) {
+            sigS = null;
+        }
         createChannel();
     }
 
@@ -371,6 +400,18 @@ public class TripService extends Service implements LocationListener {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (ACT_CHECK.equals(a)) {
+            if (!pr.getBoolean("session", false)) {
+                goForeground();
+                stopForeground(true);
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            goForeground();
+            if (!session) beginSession();
+            else if (siaga) leaveSiaga(Siaga.ALARM_WINDOW_MS);
+            return START_STICKY;
+        }
         if (a == null && !pr.getBoolean("session", false)) {
             goForeground();
             stopForeground(true);
@@ -384,6 +425,7 @@ public class TripService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        clearSiaga();
         stopUpdates();
         closeSegment(false);
         releaseWl();
@@ -399,6 +441,7 @@ public class TripService extends Service implements LocationListener {
         session = true;
         pr.edit().putBoolean("session", true).apply();
         state = "rec"; // segmen dibuka pada titik pertama
+        clearSiaga();
         lastMoveT = 0;
         tail.clear();
         pre.clear();
@@ -416,6 +459,7 @@ public class TripService extends Service implements LocationListener {
     }
 
     private void endSession() {
+        clearSiaga();
         pr.edit().putBoolean("session", false).apply();
         stopUpdates();
         closeSegment(true);
@@ -570,12 +614,117 @@ public class TripService extends Service implements LocationListener {
         pre.clear();
         tail.clear();
         applyInterval(2000L, false);
+        sg.onWaitStart(System.currentTimeMillis());
         updateNotif();
         notifyState();
     }
 
+    // ---------- siaga hemat baterai ----------
+    /** Masuk siaga: GPS dan WakeLock dimatikan; bangun lewat sensor gerak signifikan + cek berkala. */
+    private void goSiaga() {
+        hd.removeCallbacks(winEnd);
+        sg.sleep();
+        siaga = true;
+        goodMove = 0;
+        pre.clear();
+        releaseWl();
+        if (sigS != null) {
+            stopUpdates();
+            armSensor();
+            setCheckAlarm();
+        } else {
+            applyInterval(FALLBACK_MS, true); // tanpa sensor: GPS dijarangkan saja
+        }
+        updateNotif();
+        notifyState();
+    }
+
+    /** Bangun dari siaga: GPS menyala lagi, ada jendela cek gerak sepanjang windowMs. */
+    private void leaveSiaga(long windowMs) {
+        disarmSensor();
+        cancelCheckAlarm();
+        sg.wake(System.currentTimeMillis(), windowMs);
+        siaga = false;
+        acquireWl();
+        applyInterval(1000L, true);
+        hd.removeCallbacks(winEnd);
+        hd.postDelayed(winEnd, windowMs);
+        updateNotif();
+        notifyState();
+    }
+
+    private void clearSiaga() {
+        try {
+            if (hd != null) hd.removeCallbacks(winEnd);
+            disarmSensor();
+            cancelCheckAlarm();
+        } catch (Throwable ignored) {
+        }
+        sg.reset();
+        siaga = false;
+    }
+
+    private void armSensor() {
+        try {
+            if (sman == null || sigS == null) return;
+            if (trig == null) {
+                trig = new TriggerEventListener() {
+                    @Override
+                    public void onTrigger(TriggerEvent event) {
+                        hd.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (session && siaga) leaveSiaga(Siaga.SENSOR_WINDOW_MS);
+                            }
+                        });
+                    }
+                };
+            }
+            sman.requestTriggerSensor(trig, sigS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void disarmSensor() {
+        try {
+            if (sman != null && sigS != null && trig != null) sman.cancelTriggerSensor(trig, sigS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private PendingIntent checkPi() {
+        Intent i = new Intent(this, TripService.class).setAction(ACT_CHECK);
+        return PendingIntent.getService(this, 72, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+    }
+
+    private void setCheckAlarm() {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            long at = System.currentTimeMillis() + Siaga.CHECK_MS;
+            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, checkPi());
+            else am.set(AlarmManager.RTC_WAKEUP, at, checkPi());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void cancelCheckAlarm() {
+        try {
+            ((AlarmManager) getSystemService(Context.ALARM_SERVICE)).cancel(checkPi());
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void onWait(double[] p) {
         float kmh = (float) p[3] * 3.6f;
+        long nowT = System.currentTimeMillis();
+        if (siaga) {
+            // hanya terjadi tanpa sensor gerak (GPS dijarangkan): bergerak -> bangun penuh
+            if (kmh >= MOVE_KMH) leaveSiaga(Siaga.SENSOR_WINDOW_MS); else return;
+        }
+        if (kmh >= MOVE_KMH && sg.extend(nowT)) { // ada gerakan: jangan keburu tidur lagi
+            hd.removeCallbacks(winEnd);
+            hd.postDelayed(winEnd, Siaga.EXTEND_MS);
+        }
         pre.add(p);
         while (pre.size() > 3) pre.remove(0);
         if (kmh >= START_KMH && p[4] <= ACC_GOOD) goodMove++; else goodMove = 0;
@@ -585,11 +734,15 @@ public class TripService extends Service implements LocationListener {
             for (double[] q : pre) write(q);
             pre.clear();
             state = "rec";
+            sg.clearWindow();
+            hd.removeCallbacks(winEnd);
             lastMoveT = (long) p[0];
             tail.clear();
             applyInterval(1000L, false);
             updateNotif();
             notifyState();
+        } else if (sg.dueToSleep(nowT)) {
+            goSiaga();
         }
     }
 
@@ -725,6 +878,7 @@ public class TripService extends Service implements LocationListener {
         } else {
             text = "Menunggu kendaraan bergerak.";
         }
+        if (siaga) text = sigS != null ? "Siaga hemat baterai. GPS mati sampai kendaraan bergerak." : "Siaga hemat baterai. GPS dijarangkan sampai kendaraan bergerak.";
         if (!gpsOn) text = "GPS mati. Nyalakan GPS di pengaturan ponsel.";
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "mytrip_rec") : new Notification.Builder(this);
         b.setContentTitle("My Trip").setContentText(text).setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(true).setContentIntent(pi);
