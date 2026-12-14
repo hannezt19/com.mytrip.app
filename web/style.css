@@ -367,3 +367,12 @@ button,input,select{font-family:inherit;color:inherit}
 #v-map.rec #sInd{display:block}
 #sInd b{display:block;font-family:var(--cond);font-weight:700;font-size:2.5rem;line-height:1.05;font-variant-numeric:tabular-nums}
 #sInd small{display:block;font-size:.75rem;color:#cfd8dc;letter-spacing:.06em;line-height:1}
+
+/* v0.3.28 saklar Dasbor / GPS asli */
+#spSheet .spth{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+#spSheet .spth>b{margin:0}
+#spSheet .spseg{display:flex;border:1px solid var(--line);border-radius:.75rem;overflow:hidden}
+#spSheet .spm{border:0;background:var(--card);color:var(--tx2);font:inherit;font-weight:700;font-size:.875rem;padding:.55rem .8rem;min-height:2.5rem;cursor:pointer}
+#spSheet .spm.on{background:var(--acc);color:#fff}
+.mrow{position:relative}
+.mrow .kt{position:absolute;right:.6rem;bottom:.2rem;font-size:.6875rem;font-weight:700;letter-spacing:.05em;color:var(--tx2);pointer-events:none}
