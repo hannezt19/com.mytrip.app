@@ -183,6 +183,11 @@ public class TripService extends Service implements LocationListener {
     }
 
     /** Kalibrasi bawaan (GPS saat dasbor 20/40/60/80). Dipakai bila aplikasi belum pernah mengirim pengaturan. Harus sama dengan DEF di kalib.js. */
+    /** true = kecepatan memakai kalibrasi dasbor (default), false = GPS asli. */
+    static boolean dashOn(SharedPreferences pr) {
+        return !pr.contains("kal") || !pr.getString("kal", "").isEmpty();
+    }
+
     static final String DEF_KAL = "17.8,36.9,54.8,73.2";
 
     // peredam kecepatan: rata-rata bergerak ~2 dtk, cepat (~0,7 dtk) bila selisih >8 km/j, nol bila GPS <1 km/j. Sama dengan MT.smooth di JS.
@@ -253,7 +258,12 @@ public class TripService extends Service implements LocationListener {
             double dist = 0, plat = 0, plng = 0;
             float max = 0;
             int n = 0, mockN = 0;
+            char kal = 0;
             while ((ln = br.readLine()) != null) {
+                if (ln.startsWith("#")) {
+                    if (ln.length() > 1) kal = ln.charAt(1);
+                    continue;
+                }
                 String[] p = ln.split(",");
                 if (p.length < 5) continue;
                 try {
@@ -285,6 +295,7 @@ public class TripService extends Service implements LocationListener {
             o.put("max", Math.round(max * 10f) / 10.0);
             o.put("n", n);
             if (mockN > 0) o.put("mock", mockN);
+            if (kal == 'd' || kal == 'g') o.put("kal", String.valueOf(kal));
             return o;
         } catch (Exception e) {
             return null;
@@ -753,6 +764,7 @@ public class TripService extends Service implements LocationListener {
             segId = String.valueOf(id);
             try {
                 wr = new BufferedWriter(new FileWriter(segFile(this, segId), true));
+                wr.write(dashOn(pr) ? "#d\n" : "#g\n"); // mode kecepatan trip ini (Dasbor / GPS asli)
             } catch (Exception e) {
                 wr = null;
             }
