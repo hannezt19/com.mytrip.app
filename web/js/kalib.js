@@ -7,29 +7,25 @@
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  // Kalibrasi bawaan (hasil uji dasbor Fortuner, Innova, dan unit lain): GPS saat dasbor 20/40/60/80.
-  // Harus sama dengan DEF_KAL di TripService.java.
+  // Kalibrasi tetap (hasil uji dasbor Fortuner, Innova, dan unit lain): GPS saat dasbor 20/40/60/80.
+  // Harus sama dengan DEF_KAL di TripService.java. Kalibrasi sendiri sudah dihapus; pemakai hanya memilih Dasbor atau GPS asli.
   var DEF = [17.8, 36.9, 54.8, 73.2];
-  var stored = lsGet('mt_cal', null);
-  var mode = 'def'; // 'def' = bawaan, 'own' = kalibrasi sendiri, 'off' = GPS asli
-  var cal = DEF.slice();
-  if (Array.isArray(stored) && stored.length === 4) {
-    cal = stored.map(function (x) { x = +x; return x > 0 && isFinite(x) ? x : 0; });
-    mode = cal.some(function (x) { return x > 0; }) ? 'own' : 'off';
-  }
+  try { localStorage.removeItem('mt_cal'); } catch (e) {}
+  var dashOn = lsGet('mt_cm', 'd') !== 'g'; // true = Dasbor (default), false = GPS asli
   var showRaw = lsGet('mt_calgps', false) === true;
   var lim = lsGet('mt_lim', null);
   if (!lim || typeof lim !== 'object') lim = { on: false, kmh: 58 };
   lim.on = lim.on === true; lim.kmh = Math.max(5, Math.min(200, Math.round(+lim.kmh || 58)));
 
-  function calOn() { return cal.some(function (x) { return x > 0; }); }
+  function calOn() { return dashOn; }
   function f1(x) { return x.toFixed(1).replace('.', ','); }
 
   /** GPS (km/j) -> angka dasbor (km/j). Harus sama dengan dashOf di TripService.java. */
   MT.dash = function (g) {
     var gx = [0], dy = [0], i;
     if (!(g > 0)) return g;
-    for (i = 0; i < 4; i++) if (cal[i] > 0 && cal[i] > gx[gx.length - 1]) { gx.push(cal[i]); dy.push(PTS[i]); }
+    if (!dashOn) return g;
+    for (i = 0; i < 4; i++) if (DEF[i] > gx[gx.length - 1]) { gx.push(DEF[i]); dy.push(PTS[i]); }
     if (gx.length === 1) return g;
     for (i = 1; i < gx.length; i++) if (g <= gx[i]) return dy[i - 1] + (g - gx[i - 1]) * (dy[i] - dy[i - 1]) / (gx[i] - gx[i - 1]);
     var n = gx.length, sl = (dy[n - 1] - dy[n - 2]) / (gx[n - 1] - gx[n - 2]);
@@ -41,24 +37,18 @@
     try { var f = MT.P && MT.P[name]; if (typeof f !== 'function') return null; var r = f.call(MT.P, arg); if (r && r.catch) r.catch(function () {}); return r; } catch (e) { return null; }
   }
   function sync() {
-    call('setKal', { kal: calOn() ? cal.join(',') : '' });
+    call('setKal', { kal: dashOn ? DEF.join(',') : '' });
     call('setLimit', { on: lim.on, kmh: lim.kmh });
   }
-  function saveCal() { if (mode === 'def') mode = 'own'; lsSet('mt_cal', cal); sync(); }
-  function toDefault() { try { localStorage.removeItem('mt_cal'); } catch (e) {} cal = DEF.slice(); mode = 'def'; sync(); }
-  function toOff() { cal = [0, 0, 0, 0]; mode = 'off'; lsSet('mt_cal', cal); sync(); }
+  function setMode(d) { dashOn = d; lsSet('mt_cm', d ? 'd' : 'g'); sync(); var r = $('gRaw'); if (r && !d) r.textContent = ''; }
+  function tripRunning() { return !!(MT.S && MT.S.session && MT.S.state === 'rec' && MT.S.segId); }
   function saveLim() { lsSet('mt_lim', lim); sync(); drawBtn(); }
 
-  // penyangga GPS asli (stabilitas kalibrasi)
-  var buf = [], liveG = null;
+  // angka GPS asli kecil di Spidometer (opsional)
   function onFix(f) {
     if (f.vr == null || !isFinite(f.vr)) return;
-    liveG = f.vr * 3.6;
-    buf.push({ t: Date.now(), g: liveG, acc: f.acc || 99 });
-    if (buf.length > 12) buf.shift();
     var raw = $('gRaw');
-    if (raw) raw.textContent = (showRaw && calOn() && MT.S.session && MT.S.state === 'rec') ? 'GPS asli ' + Math.round(liveG) + ' km/j' : '';
-    if (sheetOpen()) drawLive();
+    if (raw) raw.textContent = (showRaw && dashOn && MT.S.session && MT.S.state === 'rec') ? 'GPS asli ' + Math.round(f.vr * 3.6) + ' km/j' : '';
   }
 
   // ---------- tombol spiker ----------
@@ -75,23 +65,13 @@
   // ---------- lembar pengaturan ----------
   var sheet = null;
   function sheetOpen() { return sheet && document.body.contains(sheet); }
-  function drawLive() {
-    var g = $('spG'); if (!g) return;
-    var fresh = buf.length && Date.now() - buf[buf.length - 1].t <= 3000 && MT.S.session;
-    g.textContent = fresh ? f1(liveG) : '–';
-  }
   function drawSheet() {
     if (!sheetOpen()) return;
     $('spLim').textContent = lim.kmh;
     $('spOn').checked = lim.on;
     $('spRaw').checked = showRaw;
-    $('spMode').textContent = mode === 'def' ? 'Memakai kalibrasi bawaan.' : mode === 'own' ? 'Memakai kalibrasi sendiri.' : 'Kalibrasi mati: memakai GPS asli.';
-    PTS.forEach(function (T, i) {
-      var b = sheet.querySelector('[data-k="' + i + '"]');
-      b.querySelector('small').textContent = cal[i] > 0 ? 'GPS ' + f1(cal[i]) + ' ✓' : 'belum';
-      b.className = 'spk' + (cal[i] > 0 ? ' ok' : '');
-    });
-    drawLive();
+    var b = sheet.querySelectorAll('[data-m]'), k;
+    for (k = 0; k < b.length; k++) { var on = (b[k].getAttribute('data-m') === 'd') === dashOn; b[k].className = 'spm' + (on ? ' on' : ''); b[k].setAttribute('aria-pressed', on ? 'true' : 'false'); }
   }
   function stepLim(d) { lim.kmh = Math.max(5, Math.min(200, lim.kmh + d)); saveLim(); drawSheet(); }
   function openSheet() {
@@ -99,38 +79,30 @@
     var d = document.createElement('div');
     d.className = 'cfm'; d.id = 'spSheet';
     d.innerHTML = '<div>' +
-      '<b>Kecepatan</b>' +
+      '<div class="spth"><b>Kecepatan</b><div class="spseg"><button class="spm" data-m="d">Dasbor</button><button class="spm" data-m="g">GPS asli</button></div></div>' +
       '<span class="npl">BATAS KECEPATAN</span>' +
       '<div class="npn"><button class="btn spb" data-s="-1" aria-label="Kurangi batas">−</button><span><b id="spLim">58</b> km/j</span><button class="btn spb" data-s="1" aria-label="Tambah batas">+</button></div>' +
       '<label class="spc"><input type="checkbox" id="spOn"> Peringatan nyala</label>' +
       '<button class="btn spt" data-a="test">Coba suara</button>' +
-      '<span class="npl">KALIBRASI DASBOR</span>' +
-      '<p class="sph" id="spMode"></p>' +
-      '<div class="spgw"><b id="spG">–</b><small>km/j GPS asli</small></div>' +
-      '<p class="sph">Saat dasbor menunjukkan angka di bawah dan kecepatan stabil, ketuk tombol angka itu. Perekaman harus menyala.</p>' +
-      '<div class="spgrid">' + PTS.map(function (T, i) { return '<button class="spk" data-k="' + i + '"><b>' + T + '</b><small>belum</small></button>'; }).join('') + '</div>' +
       '<label class="spc"><input type="checkbox" id="spRaw"> Tampilkan angka GPS kecil di Spidometer</label>' +
-      '<div class="row" style="margin-top:.625rem"><button class="btn spr" data-a="def">Kembali ke bawaan</button><button class="btn spr" data-a="off">Matikan kalibrasi</button></div>' +
-      '<div class="row" style="margin-top:.5rem"><button class="btn pri" data-a="close">Selesai</button></div>' +
+      '<div class="row" style="margin-top:.625rem"><button class="btn pri" data-a="close">Selesai</button></div>' +
       '</div>';
     d.onclick = function (e) {
       var t = e.target;
       if (t === d) { close(); return; }
       var s = t.closest && t.closest('[data-s]'); if (s) { stepLim(+s.getAttribute('data-s')); return; }
-      var k = t.closest && t.closest('[data-k]'); if (k) { capture(+k.getAttribute('data-k')); return; }
+      var m = t.closest && t.closest('[data-m]');
+      if (m) {
+        var want = m.getAttribute('data-m') === 'd';
+        if (want === dashOn) return;
+        if (tripRunning()) { MT.toast('Ganti mode setelah trip selesai', 3000); return; }
+        setMode(want); drawSheet(); MT.toast(want ? 'Kecepatan memakai dasbor' : 'Kecepatan memakai GPS asli', 2500);
+        return;
+      }
       var a = t.closest && t.closest('[data-a]'); if (!a) return;
       var w = a.getAttribute('data-a');
       if (w === 'close') close();
       else if (w === 'test') { if (!call('speedAlertTest', {})) MT.toast('Suara peringatan hanya tersedia di aplikasi', 3000); }
-      else if (w === 'def') {
-        MT.confirm('Kembali ke bawaan?', 'Kalibrasi sendiri diganti angka bawaan. Data yang sudah tercatat tidak berubah.', 'Kembali', function () {
-          toDefault(); drawSheet(); MT.toast('Memakai kalibrasi bawaan', 2500);
-        }, true);
-      } else if (w === 'off') {
-        MT.confirm('Matikan kalibrasi?', 'Angka kecepatan memakai GPS asli, tanpa penyesuaian dasbor. Data yang sudah tercatat tidak berubah.', 'Matikan', function () {
-          toOff(); drawSheet(); MT.toast('Kalibrasi mati, memakai GPS asli', 2500);
-        }, true);
-      }
     };
     d.addEventListener('change', function (e) {
       if (e.target.id === 'spOn') { lim.on = e.target.checked; saveLim(); }
@@ -151,27 +123,6 @@
     drawSheet();
   }
   function close() { if (sheet) { sheet.remove(); sheet = null; } MT.sheetOpen = false; }
-
-  function capture(i) {
-    var T = PTS[i], now = Date.now();
-    if (!MT.S.session || !buf.length || now - buf[buf.length - 1].t > 3000) { MT.toast('Perekaman belum menyala atau GPS belum ada', 3500); return; }
-    var w = buf.filter(function (b) { return now - b.t <= 6000; });
-    if (w.length < 4) { MT.toast('Data GPS belum cukup, tunggu beberapa detik', 3500); return; }
-    var mx = -1, mn = 1e9, sum = 0, wa = 0;
-    w.forEach(function (b) { if (b.g > mx) mx = b.g; if (b.g < mn) mn = b.g; sum += b.g; if (b.acc > wa) wa = b.acc; });
-    if (mx - mn > 2.5) { MT.toast('Kecepatan belum stabil', 3000); return; }
-    if (wa > 30) { MT.toast('Akurasi GPS kurang baik', 3000); return; }
-    var g = sum / w.length;
-    if (g < 0.6 * T || g > 1.05 * T) { MT.toast('GPS ' + f1(g) + ' terlalu jauh dari ' + T + '. Periksa angka dasbor.', 4000); return; }
-    g = Math.round(g * 10) / 10;
-    var j;
-    for (j = 0; j < 4; j++) {
-      if (j === i || !(cal[j] > 0)) continue;
-      if ((j < i && cal[j] >= g) || (j > i && cal[j] <= g)) { MT.toast('Bentrok dengan ' + PTS[j] + ' (GPS ' + f1(cal[j]) + '). Ulangi atau Reset.', 4500); return; }
-    }
-    cal[i] = g; saveCal(); drawSheet();
-    MT.toast(T + ' km/j tersimpan · GPS ' + f1(g), 3000);
-  }
 
   MT.initKalib = function () {
     var gw = document.querySelector('.gwrap'); if (!gw || $('bLim')) return;

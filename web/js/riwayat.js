@@ -43,14 +43,16 @@
     return '<div class="rg">' + c('MAX', Math.round(o.mx)) + c('AVG', Math.round(avg)) + c('HM', fmt1(hm)) + c('KM', fmt1(km)) + c('TRIP', o.n) + '</div>';
   }
   function add(o, t) { o.n += t.n; o.d += t.d; o.ms += t.ms; if (t.mx > o.mx) o.mx = t.mx; }
-  function newO() { return { n: 0, d: 0, ms: 0, mx: 0 }; }
+  function newO() { return { n: 0, d: 0, ms: 0, mx: 0, kd: 0 }; }
+  function kmode(t) { return t.kal === 'd' ? 1 : t.kal === 'g' ? 2 : 0; }
+  function ktag(f) { return f === 1 ? 'DASBOR' : f === 2 ? 'GPS ASLI' : f === 3 ? 'CAMPUR' : ''; }
 
   function renderMonth() {
     return MT.P.listTrips().then(function (r) {
       var by = {}, miss = [];
       (r.trips || []).forEach(function (t) {
         var k = MT.dayKey(t.t0);
-        var o = by[k] || (by[k] = newO()); o.n++; o.d += t.dist || 0; o.ms += mvOf(t); if ((t.max || 0) > o.mx) o.mx = t.max;
+        var o = by[k] || (by[k] = newO()); o.n++; o.d += t.dist || 0; o.ms += mvOf(t); o.kd |= kmode(t); if ((t.max || 0) > o.mx) o.mx = t.max;
         if (mvC[t.id] == null && t.t1 > t.t0 && !(MT.S && MT.S.segId === t.id)) miss.push(t);
       });
       if (miss.length) mvFill(miss).then(function (done) { if (done && view === 'month') renderMonth(); });
@@ -59,7 +61,7 @@
       days.forEach(function (k) {
         var ym = k.slice(0, 7), y = k.slice(0, 4);
         var wd = new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)).getDay();
-        var row = '<div class="mrow" data-k="' + k + '"><div class="rt w' + wd + '"><big>' + k.slice(8, 10) + '</big><small>' + k.slice(5, 7) + '-' + k.slice(2, 4) + '</small></div>' + cols(by[k]) + '</div>';
+        var row = '<div class="mrow" data-k="' + k + '"><div class="rt w' + wd + '"><big>' + k.slice(8, 10) + '</big><small>' + k.slice(5, 7) + '-' + k.slice(2, 4) + '</small></div>' + cols(by[k]) + (ktag(by[k].kd) ? '<span class="kt">' + ktag(by[k].kd) + '</span>' : '') + '</div>';
         if (ym >= ym0) { cur += row; return; }
         var m = mon[ym] || (mon[ym] = { ym: ym, o: newO(), h: '' }); add(m.o, by[k]); m.h += row;
         var yy = yr[y] || (yr[y] = { o: newO(), ms: {} }); add(yy.o, by[k]); yy.ms[ym] = m;
@@ -90,7 +92,7 @@
       tr.forEach(function (t, i) {
         var hrs = Math.max(1 / 3600, mvOf(t) / 3600000);
         h += '<div class="trip"><div class="h"><b>Trip ' + (i + 1) + '</b><span>' + MT.hm(t.t0) + ' – ' + MT.hm(t.t1) + '</span></div>' +
-          '<div class="m">' + MT.km(t.dist) + ' km · maks ' + Math.round(t.max) + ' km/j · rata-rata ' + Math.round(t.dist / 1000 / hrs) + ' km/j · ' + MT.dur(t.t1 - t.t0) + '</div>' + (t.mock > 0 ? '<div class="m" style="color:var(--r);font-weight:700">Lokasi palsu terdeteksi (' + t.mock + ' titik)</div>' : '') +
+          '<div class="m">' + MT.km(t.dist) + ' km · maks ' + Math.round(t.max) + ' km/j · rata-rata ' + Math.round(t.dist / 1000 / hrs) + ' km/j · ' + MT.dur(t.t1 - t.t0) + (t.kal ? ' · ' + (t.kal === 'd' ? 'Dasbor' : 'GPS asli') : '') + '</div>' + (t.mock > 0 ? '<div class="m" style="color:var(--r);font-weight:700">Lokasi palsu terdeteksi (' + t.mock + ' titik)</div>' : '') +
           '<div class="row"><button class="btn sm" data-v="' + MT.esc(t.id) + '">Lihat di peta</button><button class="btn sm danger" data-d="' + MT.esc(t.id) + '">Hapus</button></div></div>';
       });
       $('tripList').innerHTML = h || '<div class="empty">Tidak ada trip pada hari ini.</div>';
