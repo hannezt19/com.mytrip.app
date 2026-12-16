@@ -534,7 +534,7 @@
     peek: function () { return map; },
     isPdf: function () { return pdfOn; },
     bearing: function () { return bearing; },
-    recStart: function () { closeTools(); stopLocate('hide'); },
+    recStart: function () { closeTools(); stopLocate('hide'); if (pdfOn) showPdf(false); },
     map: function () { ensureMap(); return map; },
     pill: pill,
     backClose: function () {
