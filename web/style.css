@@ -348,11 +348,11 @@ button,input,select{font-family:inherit;color:inherit}
 #bFol,#bAwk,#bCmp{display:none}
 #v-map.rec #bFol,#v-map.rec #bAwk{display:flex}
 #v-map.rec:not(.pdfm) #bCmp{display:flex}
-#v-map.rec #bLoc,#v-map.rec #bTool{display:none}
+#v-map.rec #bLoc,#v-map.rec #bTool,#v-map.rec #bMark,#v-map.rec #bPdf{display:none}
 .mbtn.rbtn{gap:0}
 .mbtn.rbtn span{font-size:.6875rem;line-height:1}
 #mprow{position:relative;width:4.25rem;height:4rem;display:flex;align-items:center;justify-content:center}
-#bCmp{position:absolute;right:100%;margin-right:.75rem;top:50%;margin-top:-1.75rem}
+#v-map.rec #mprow{display:contents}
 #bCmp .nd{transform-origin:12px 12px;transition:transform .9s linear}
 #zInd{display:none;position:absolute;z-index:500;right:.625rem;top:.5rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:.75rem;padding:.35rem .7rem;font-family:var(--cond);font-weight:700;font-size:1.0625rem;pointer-events:none}
 #v-map.rec #zInd{display:block}
@@ -360,7 +360,7 @@ button,input,select{font-family:inherit;color:inherit}
 #v-map.rot #rotAttr{display:block}
 #map.rotmode{touch-action:none;transition:transform .9s linear}
 #map.rotmode #blokCv{display:none}
-#map.rotmode .pin .pw{transform:rotate(var(--ur,0deg));transform-origin:48px 30px;transition:transform .9s linear}
+#map.rotmode .pin .pw{transform:rotate(var(--ur,0deg)) scaleY(var(--sy,1));transform-origin:48px 30px;transition:transform var(--pd,.9s) linear}
 
 /* v0.3.25 panel kecepatan di Lintasan saat merekam */
 #sInd{display:none;position:absolute;z-index:500;right:.625rem;top:3.6rem;min-width:5.5rem;background:#000;color:#3FD07A;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:.75rem;padding:.2rem .7rem .3rem;text-align:center;pointer-events:none}
@@ -376,3 +376,8 @@ button,input,select{font-family:inherit;color:inherit}
 #spSheet .spm.on{background:var(--acc);color:#fff}
 .mrow{position:relative}
 .mrow .kt{position:absolute;right:.6rem;bottom:.2rem;font-size:.6875rem;font-weight:700;letter-spacing:.05em;color:var(--tx2);pointer-events:none}
+
+/* v0.3.29 mode miring 55 derajat: cakrawala memudar ke gelap */
+#horizon{position:absolute;z-index:480;left:0;right:0;top:0;height:58%;pointer-events:none;opacity:0;transition:opacity .5s;background:linear-gradient(to bottom,#06090d 0%,#06090d 26%,rgba(6,9,13,.7) 36%,rgba(6,9,13,0) 100%)}
+#v-map.tilt #horizon{opacity:1}
+#map.rotmode{backface-visibility:hidden;will-change:transform}
