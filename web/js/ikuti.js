@@ -52,7 +52,7 @@
     if (!W || !Ht) return null;
     var ax = W / 2, ay = Ht * ANCH;
     var R = Math.max(Math.hypot(ax, ay), Math.hypot(W - ax, ay), Math.hypot(ax, Ht - ay), Math.hypot(W - ax, Ht - ay));
-    return { ax: ax, ay: ay, S: Math.max(Math.ceil(R * 2) + 4, Math.ceil(Ht * 2.6)) }; // cukup besar untuk bidang miring
+    return { ax: ax, ay: ay, S: Math.max(Math.ceil(R * 2) + 4, Math.min(Math.ceil(Ht * 3.8), 2600)) }; // cukup besar agar jalan jauh di depan terisi ubin
   }
   function setAng(a, instant) {
     var el = $('map'), v = $('v-map'); if (!el) return;
@@ -90,10 +90,12 @@
       el.style.width = g.S + 'px'; el.style.height = g.S + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
       if (fresh) { try { m.dragging.disable(); } catch (e) {} m.options.touchZoom = 'center'; }
       rotated = true; tilted = wantTilt();
+      buf(1);
       try { m.invalidateSize({ animate: false }); m.setView(fresh && fol && lastLL ? lastLL : c, m.getZoom(), { animate: false }); } catch (e2) {}
       setAng(H, true); attrib();
     } else if (rotated) {
       rotated = false; H = 0; tilted = false; tiltApplied = false;
+      buf(2);
       { var vv = $('v-map'); if (vv) vv.classList.remove('tilt'); }
       el.classList.remove('rotmode'); v.classList.remove('rot');
       el.style.cssText = ''; el.style.removeProperty('--ur'); el.style.removeProperty('--sy'); el.style.removeProperty('--pd');
@@ -103,6 +105,10 @@
       btns();
     }
     zUpd();
+  }
+  function buf(n) { // area ubin lebih luas tapi cadangan di luar layar dikurangi (hemat memori)
+    var m = mp(); if (!m) return;
+    try { m.eachLayer(function (l) { if (l && l.options && l.options.keepBuffer != null) l.options.keepBuffer = n; }); } catch (e) {}
   }
   function relayout() { if (rotated) setRotated(true); }
 
