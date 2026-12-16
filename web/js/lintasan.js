@@ -53,9 +53,11 @@
   }
 
   function triIcon(deg) {
+    // dibungkus agar tetap terlihat tegak saat peta miring (--ur = putaran peta, --sy = kompensasi miring; tanpa miring = tak berubah)
+    var tf = 'rotate(var(--ur,0deg)) scaleY(var(--sy,1)) rotate(calc(var(--ur,0deg) * -1)) rotate(' + Math.round(deg) + 'deg)';
     return L.divIcon({
-      className: 'tri', iconSize: [44, 44], iconAnchor: [22, 22],
-      html: '<svg width="44" height="44" viewBox="0 0 44 44" style="transform:rotate(' + Math.round(deg) + 'deg)"><path d="M22 3 L38 39 L22 30 L6 39 Z" fill="#1E66FF" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>'
+      className: 'tri', iconSize: [56, 56], iconAnchor: [28, 28],
+      html: '<svg width="56" height="56" viewBox="0 0 44 44" style="transform:' + tf + '"><path d="M22 3 L38 39 L22 30 L6 39 Z" fill="#1E66FF" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>'
     });
   }
   function calcBearing(a, b) {

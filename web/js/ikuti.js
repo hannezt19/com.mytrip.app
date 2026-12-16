@@ -1,13 +1,13 @@
 /* My Trip - mode ikut saat merekam (Lintasan).
  * Segitiga biru diam di layar, peta yang bergerak mengikuti. Di satelit peta ikut berputar (arah jalan ke atas),
- * miring 55 derajat (seperti mode kemudi) dan zoom otomatis mengikuti kecepatan. Putar, miring, dan zoom adalah satu
+ * miring 30 derajat (seperti mode kemudi) dan zoom otomatis mengikuti kecepatan. Putar, miring, dan zoom adalah satu
  * paket "Ikuti": peta disentuh -> semuanya berhenti dan peta datar; 8 detik tanpa sentuhan -> kembali.
  * Tombol: Kamera, Ikuti, Menyala, Kompas (hanya tampil saat sesi rekam menyala; Tandai dan Peta disembunyikan). */
 (function () {
   'use strict';
   var MT = window.MT, $ = MT.$;
   var ANCH = 0.75;         // segitiga di 75% tinggi layar dari atas (saat peta berputar)
-  var TILT = 55;           // derajat kemiringan
+  var TILT = 30;           // derajat kemiringan (ringan; layar tetap terisi)
   var PERSP = 1400;        // jarak pandang perspektif (px)
   var SYK = 1 / Math.cos(TILT * Math.PI / 180); // pin ditegakkan: kompensasi pemendekan bidang miring
   var IDLE = 8000;         // detik tanpa sentuhan sebelum kembali mengikuti
@@ -52,7 +52,7 @@
     if (!W || !Ht) return null;
     var ax = W / 2, ay = Ht * ANCH;
     var R = Math.max(Math.hypot(ax, ay), Math.hypot(W - ax, ay), Math.hypot(ax, Ht - ay), Math.hypot(W - ax, Ht - ay));
-    return { ax: ax, ay: ay, S: Math.max(Math.ceil(R * 2) + 4, Math.ceil(Ht * 2.6)) }; // cukup besar untuk bidang miring (tetap ringan)
+    return { ax: ax, ay: ay, S: Math.max(Math.ceil(R * 2) + 4, Math.ceil(Ht * 1.9)) }; // cukup besar untuk bidang miring 30 derajat (tetap ringan)
   }
   function setAng(a, instant) {
     var el = $('map'), v = $('v-map'); if (!el) return;
