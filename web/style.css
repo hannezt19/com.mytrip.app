@@ -378,6 +378,5 @@ button,input,select{font-family:inherit;color:inherit}
 .mrow .kt{position:absolute;right:.6rem;bottom:.2rem;font-size:.6875rem;font-weight:700;letter-spacing:.05em;color:var(--tx2);pointer-events:none}
 
 /* v0.3.29 mode miring 55 derajat: cakrawala memudar ke gelap */
-#horizon{position:absolute;z-index:480;left:0;right:0;top:0;height:45%;pointer-events:none;opacity:0;transition:opacity .5s;background:linear-gradient(to bottom,#06090d 0%,#06090d 8%,rgba(6,9,13,.55) 17%,rgba(6,9,13,0) 36%)}
+#horizon{position:absolute;z-index:480;left:0;right:0;top:0;height:58%;pointer-events:none;opacity:0;transition:opacity .5s;background:linear-gradient(to bottom,#06090d 0%,#06090d 26%,rgba(6,9,13,.7) 36%,rgba(6,9,13,0) 100%)}
 #v-map.tilt #horizon{opacity:1}
-#map.rotmode{backface-visibility:hidden;will-change:transform}
