@@ -52,7 +52,7 @@
     if (!W || !Ht) return null;
     var ax = W / 2, ay = Ht * ANCH;
     var R = Math.max(Math.hypot(ax, ay), Math.hypot(W - ax, ay), Math.hypot(ax, Ht - ay), Math.hypot(W - ax, Ht - ay));
-    return { ax: ax, ay: ay, S: Math.max(Math.ceil(R * 2) + 4, Math.min(Math.ceil(Ht * 3.8), 2600)) }; // cukup besar agar jalan jauh di depan terisi ubin
+    return { ax: ax, ay: ay, S: Math.max(Math.ceil(R * 2) + 4, Math.ceil(Ht * 2.6)) }; // cukup besar untuk bidang miring (tetap ringan)
   }
   function setAng(a, instant) {
     var el = $('map'), v = $('v-map'); if (!el) return;
@@ -90,12 +90,10 @@
       el.style.width = g.S + 'px'; el.style.height = g.S + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
       if (fresh) { try { m.dragging.disable(); } catch (e) {} m.options.touchZoom = 'center'; }
       rotated = true; tilted = wantTilt();
-      buf(1);
       try { m.invalidateSize({ animate: false }); m.setView(fresh && fol && lastLL ? lastLL : c, m.getZoom(), { animate: false }); } catch (e2) {}
       setAng(H, true); attrib();
     } else if (rotated) {
       rotated = false; H = 0; tilted = false; tiltApplied = false;
-      buf(2);
       { var vv = $('v-map'); if (vv) vv.classList.remove('tilt'); }
       el.classList.remove('rotmode'); v.classList.remove('rot');
       el.style.cssText = ''; el.style.removeProperty('--ur'); el.style.removeProperty('--sy'); el.style.removeProperty('--pd');
@@ -106,16 +104,11 @@
     }
     zUpd();
   }
-  function buf(n) { // area ubin lebih luas tapi cadangan di luar layar dikurangi (hemat memori)
-    var m = mp(); if (!m) return;
-    try { m.eachLayer(function (l) { if (l && l.options && l.options.keepBuffer != null) l.options.keepBuffer = n; }); } catch (e) {}
-  }
   function relayout() { if (rotated) setRotated(true); }
 
   // ---------- zoom otomatis mengikuti kecepatan ----------
   function zoomFor(kmh) {
     var raw = Math.max(15, Math.min(18, 18 - (kmh - 20) / 20));
-    if (tilted) raw += 0.5; // pandangan ke depan sudah jauh, boleh lebih dekat
     if (zCur == null || Math.abs(raw - zCur) >= 0.65) zCur = r2(raw);
     return zCur;
   }
@@ -126,7 +119,7 @@
     var m = mp(); if (!m || !fol) return;
     var kmh = Math.max(0, (f.v || 0) * 3.6);
     try {
-      if (rotated && rot && kmh >= TURN_KMH && lt().bearing) { H += norm(lt().bearing() - H) * 0.35; setAng(H); }
+      if (rotated && rot && kmh >= TURN_KMH && lt().bearing) { var dH = norm(lt().bearing() - H); if (Math.abs(dH) >= 3) { H += dH * 0.35; setAng(H); } } // abaikan perubahan kecil: gambar lebih sering diam
       var z = isPdf() ? m.getZoom() : zoomFor(kmh);
       if (Math.abs(z - m.getZoom()) > 0.01) m.setView(ll, z, { animate: true });
       else m.panTo(ll, { animate: true, duration: 1, easeLinearity: 1, noMoveStart: true });
