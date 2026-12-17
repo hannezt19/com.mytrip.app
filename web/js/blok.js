@@ -1,4 +1,4 @@
-/* My Trip - data blok dari HZ Trip (.hzblok, zip atau JSON): impor, simpan di IndexedDB, gambar poligon transparan bernomor,
+/* My Trip - data blok dari HZ Trip (.hztrip terenkripsi, zip atau berkas langsung; format lama .hzblok ditolak): impor, simpan di IndexedDB, gambar poligon transparan bernomor,
  * cari blok dari sebuah titik. Hanya name/pts yang dipakai. Satu master saja; impor baru menggantikan yang lama. */
 (function () {
   'use strict';
@@ -97,7 +97,8 @@
       p += 46 + nl + el + cl;
     }
     var pick = null;
-    list.forEach(function (e) { if (!pick && /\.hzblok$/i.test(e.name)) pick = e; });
+    list.forEach(function (e) { if (!pick && /\.hztrip$/i.test(e.name)) pick = e; });
+    if (!pick) list.forEach(function (e) { if (!pick && /\.hzblok$/i.test(e.name)) pick = e; });
     if (!pick) list.forEach(function (e) { if (!pick && !/\/$/.test(e.name)) pick = e; });
     if (!pick) throw new Error('Zip kosong');
     var lp = pick.lo;
@@ -283,17 +284,62 @@
     MT.blok.labels = rects.length;
   }
 
+  // ---------- berkas .hztrip (AES-256-GCM; hanya membuka, tidak mengekspor) ----------
+  var MK = 'fe63dbcc65555f8c992dc2878110277724fc0330536055745712277a1003a97b';
+  function expired() { return new Error('File sudah kedaluwarsa. Pakai file terbaru dari HZ Trip.'); }
+  function newer() { return new Error('Berkas dari versi HZ Trip yang lebih baru. Perbarui aplikasi.'); }
+  function hexU8(h) { var u = new Uint8Array(h.length / 2), i; for (i = 0; i < u.length; i++) u[i] = parseInt(h.substr(i * 2, 2), 16); return u; }
+  function hourKey(hn) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', hexU8(MK), 'HKDF', false, ['deriveKey']).then(function (k) {
+      return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('HZTRIP-BLOK-v1'), info: enc.encode('hour:' + hn) }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    });
+  }
+  function gunzip(u) { // gzip = kepala + deflate mentah + 8 byte penutup; memakai inflate sendiri (tanpa DecompressionStream)
+    if (u.length < 18 || u[0] !== 0x1f || u[1] !== 0x8b || u[2] !== 8) throw expired();
+    var f = u[3], p = 10;
+    if (f & 4) p += 2 + (u[p] | (u[p + 1] << 8));
+    if (f & 8) { while (p < u.length && u[p++] !== 0); }
+    if (f & 16) { while (p < u.length && u[p++] !== 0); }
+    if (f & 2) p += 2;
+    if (p >= u.length - 8) throw expired();
+    return inflateRaw(u.subarray(p, u.length - 8));
+  }
+  function isHzt(u) { return u && u.length >= 3 && u[0] === 0x48 && u[1] === 0x5A && u[2] === 0x54; }
+  function unpack(u8) { // -> Promise<teks JSON>; jam perangkat sekarang, tanpa toleransi
+    if (!isHzt(u8) || u8.length < 34) return Promise.reject(expired());
+    if (u8[3] !== 1) return Promise.reject(newer());
+    if (!(window.crypto && crypto.subtle)) return Promise.reject(new Error('Perangkat ini tidak mendukung pembukaan berkas'));
+    var hdr = u8.slice(0, 5), iv = u8.slice(5, 17), ct = u8.slice(17);
+    return hourKey(Math.floor(Date.now() / 3600000))
+      .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: hdr }, k, ct); })
+      .then(function (b) { return new Uint8Array(b); }, function () { throw expired(); })
+      .then(function (b) { return hdr[4] === 1 ? gunzip(b) : b; })
+      .then(function (b) { return utf8(b); });
+  }
+
   // ---------- impor ----------
-  function sniff(u8) { // berkas zip, atau JSON yang memuat "hzblok"
+  function sniff(u8) { // zip, berkas .hztrip langsung, atau JSON lama yang memuat "hzblok" (ditolak dengan pesan kedaluwarsa)
     if (!u8 || u8.length < 4) return false;
     if (u8[0] === 0x50 && u8[1] === 0x4B) return true;
+    if (isHzt(u8)) return true;
     var head = '', i;
     for (i = 0; i < Math.min(u8.length, 300); i++) head += String.fromCharCode(u8[i]);
     return /^\s*\{/.test(head) && /"hzblok"/.test(head);
   }
-  function read(u8) {
-    var raw = (u8[0] === 0x50 && u8[1] === 0x4B) ? unzip(u8) : u8;
-    return build(utf8(raw), u8.length);
+  function read(u8) { // -> Promise<data blok>
+    var raw;
+    try { raw = (u8[0] === 0x50 && u8[1] === 0x4B) ? unzip(u8) : u8; } catch (e) { return Promise.reject(e); }
+    if (!isHzt(raw)) { // format lama (.hzblok / JSON polos) tidak dipakai lagi
+      var head = '', i;
+      for (i = 0; i < Math.min(raw.length, 300); i++) head += String.fromCharCode(raw[i]);
+      return Promise.reject(/"hzblok"/.test(head) ? expired() : bad());
+    }
+    return unpack(raw).then(function (text) {
+      var d;
+      try { d = build(text, u8.length); } catch (e) { throw expired(); } // isi rusak
+      return d;
+    });
   }
   function confirmSave(d, size) {
     return new Promise(function (res) {
@@ -307,9 +353,7 @@
     });
   }
   function importBytes(u8) {
-    var d;
-    try { d = read(u8); } catch (e) { MT.toast((e && e.message) || 'Berkas blok tidak bisa dibaca', 5000); return Promise.resolve(false); }
-    return confirmSave(d, u8.length);
+    return read(u8).then(function (d) { return confirmSave(d, u8.length); }, function (e) { MT.toast((e && e.message) || 'Berkas blok tidak bisa dibaca', 5000); return false; });
   }
   // dari objek {hzblok:1, master:{name}, blocks:[{name, pts:[[lat,lng],...]}]} (mis. hasil baca PDF)
   function importObj(o) {

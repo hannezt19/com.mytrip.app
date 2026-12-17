@@ -118,7 +118,7 @@
 
   function renderBlok() {
     var i = MT.blok && MT.blok.info(), el = $('blokInfo'); if (!el) return;
-    el.textContent = i ? 'Master: ' + i.name + ' · ' + i.n + ' blok' + (i.tgl ? ' · diekspor ' + i.tgl : '') + (MT.blok.isOn() ? '' : ' · disembunyikan') : 'Belum ada data blok. Impor berkas .hzblok dari HZ Trip.';
+    el.textContent = i ? 'Master: ' + i.name + ' · ' + i.n + ' blok' + (i.tgl ? ' · diekspor ' + i.tgl : '') + (MT.blok.isOn() ? '' : ' · disembunyikan') : 'Belum ada data blok. Impor berkas .hztrip dari HZ Trip.';
     $('blokImp').textContent = i ? 'Ganti data blok' : 'Impor data blok';
     var hp = !!(MT.pdf && MT.pdf.has && MT.pdf.has());
     $('mapPdf').textContent = hp ? 'Ganti peta PDF' : 'Pasang peta PDF';

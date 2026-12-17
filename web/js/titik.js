@@ -636,7 +636,7 @@
     blkRes = MT.blok ? MT.blok.search(query) : [];
     blkRes.forEach(function (x, k) { h += '<div class="mkrow blk" data-blk="' + k + '"><b>Blok ' + esc(x.n) + '</b><small>ketuk untuk melihat blok di peta</small></div>'; });
     var q0 = query.trim();
-    if (q0 && !g && MT.blok && !MT.blok.has()) h += '<div class="mkrow blk" data-impblok="1"><b>Belum ada data blok</b><small>Ketuk untuk mengimpor berkas .hzblok dari HZ Trip. Pencarian nomor blok memakai data ini.</small></div>';
+    if (q0 && !g && MT.blok && !MT.blok.has()) h += '<div class="mkrow blk" data-impblok="1"><b>Belum ada data blok</b><small>Ketuk untuk mengimpor berkas .hztrip dari HZ Trip. Pencarian nomor blok memakai data ini.</small></div>';
     else if (q0 && !g && MT.blok && MT.blok.has() && !blkRes.length) h += '<div class="mkrow nf"><b>Blok "' + esc(q0) + '" tidak ditemukan</b><small>Cek nomor blok, atau impor data blok yang lebih baru.</small></div>';
     view = visible();
     if (!view.length) return h + (g || blkRes.length || h ? '' : '<div class="muted" style="padding:.75rem .25rem;color:#cfd8dc">Tidak ada titik' + (scope === 'day' ? ' hari ini. Ketuk Semua untuk melihat seluruhnya.' : '.') + '</div>');
@@ -841,7 +841,7 @@
       setTimeout(function () { scopeFor(m); select(m.id, true); }, 500);
     });
   }
-  // berkas dari luar: data blok HZ Trip (zip/.hzblok) atau berkas titik (KML)
+  // berkas dari luar: data blok HZ Trip (zip/.hztrip) atau berkas titik (KML)
   window.mtCheckFile = function () {
     MT.P.getSharedFile().then(function (r) {
       if (!r) return;
