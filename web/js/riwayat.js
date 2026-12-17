@@ -61,7 +61,7 @@
       days.forEach(function (k) {
         var ym = k.slice(0, 7), y = k.slice(0, 4);
         var wd = new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)).getDay();
-        var row = '<div class="mrow" data-k="' + k + '"><div class="rt w' + wd + '"><big>' + k.slice(8, 10) + '</big><small>' + k.slice(5, 7) + '-' + k.slice(2, 4) + '</small></div>' + cols(by[k]) + (ktag(by[k].kd) ? '<span class="kt">' + ktag(by[k].kd) + '</span>' : '') + '</div>';
+        var row = '<div class="mrow' + (ktag(by[k].kd) ? ' kx' : '') + '" data-k="' + k + '"><div class="rt w' + wd + '"><big>' + k.slice(8, 10) + '</big><small>' + k.slice(5, 7) + '-' + k.slice(2, 4) + '</small></div>' + cols(by[k]) + (ktag(by[k].kd) ? '<span class="kt">' + ktag(by[k].kd) + '</span>' : '') + '</div>';
         if (ym >= ym0) { cur += row; return; }
         var m = mon[ym] || (mon[ym] = { ym: ym, o: newO(), h: '' }); add(m.o, by[k]); m.h += row;
         var yy = yr[y] || (yr[y] = { o: newO(), ms: {} }); add(yy.o, by[k]); yy.ms[ym] = m;
@@ -122,8 +122,7 @@
     $('blokImp').textContent = i ? 'Ganti data blok' : 'Impor data blok';
     var hp = !!(MT.pdf && MT.pdf.has && MT.pdf.has());
     $('mapPdf').textContent = hp ? 'Ganti peta PDF' : 'Pasang peta PDF';
-    $('blokPdf').disabled = !hp;
-    $('dpSum').textContent = i ? i.n + ' blok' : (hp ? 'peta terpasang' : 'belum ada');
+    $('dpSum').innerHTML = i ? '<strong>' + i.n + '</strong> blok' : (hp ? 'peta terpasang' : 'belum ada');
   }
 
   function refresh() { renderBlok(); return view === 'day' ? renderDay() : Promise.all([renderMonth(), renderInfo()]); }
@@ -205,7 +204,22 @@
     setView('month');
     if (MT.blok) MT.blok.onChange(renderBlok);
     $('dpBtn').onclick = function () { dpOpen = !dpOpen; $('dpBody').style.display = dpOpen ? 'block' : 'none'; $('dpAcc').classList.toggle('open', dpOpen); };
-    $('mapPdf').onclick = pickPdf;
+    // ketuk = pasang/ganti peta PDF; tekan lama = buat blok dari PDF
+    (function () {
+      var b = $('mapPdf'), tm = null, lg = false;
+      function stop() { clearTimeout(tm); tm = null; }
+      b.addEventListener('pointerdown', function () {
+        lg = false; stop();
+        tm = setTimeout(function () {
+          lg = true; tm = null;
+          if (!(MT.pdf && MT.pdf.has && MT.pdf.has())) { MT.toast('Pasang peta PDF dulu', 3000); return; }
+          if (MT.blokpdf && MT.blokpdf.start) MT.blokpdf.start();
+        }, 600);
+      });
+      b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function () { if (lg) { lg = false; return; } pickPdf(); });
+    })();
     $('titikImp').onclick = function () { $('kmlIn').value = ''; $('kmlIn').click(); };
     $('monthList').onclick = function (e) {
       var ab = e.target.closest && e.target.closest('.accb');

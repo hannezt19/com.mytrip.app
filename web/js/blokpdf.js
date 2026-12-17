@@ -440,5 +440,5 @@
   }
 
   MT.blokpdf = { start: start, __test: { findLabels: findLabels, okName: okName, outline: outline, dp: dp, fillAll: fillAll } };
-  MT.initBlokPdf = function () { var b = $('blokPdf'); if (b) b.onclick = start; };
+  MT.initBlokPdf = function () { /* dibuka dari tekan lama tombol "Ganti peta PDF" di Riwayat */ };
 })();
