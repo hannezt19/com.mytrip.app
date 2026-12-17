@@ -375,8 +375,17 @@ button,input,select{font-family:inherit;color:inherit}
 #spSheet .spm{border:0;background:var(--card);color:var(--tx2);font:inherit;font-weight:700;font-size:.875rem;padding:.55rem .8rem;min-height:2.5rem;cursor:pointer}
 #spSheet .spm.on{background:var(--acc);color:#fff}
 .mrow{position:relative}
-.mrow .kt{position:absolute;right:.6rem;bottom:.2rem;font-size:.6875rem;font-weight:700;letter-spacing:.05em;color:var(--tx2);pointer-events:none}
+.mrow.kx .rg{padding-bottom:1.15rem}
+.mrow .kt{position:absolute;right:.25rem;bottom:.3rem;width:calc((100% - 4rem) / 5);text-align:center;font-size:.625rem;line-height:1;font-weight:700;letter-spacing:.02em;color:var(--tx2);pointer-events:none;white-space:nowrap}
 
 /* v0.3.29 mode miring 30 derajat (v0.3.32): cakrawala memudar ke gelap */
 #horizon{position:absolute;z-index:480;left:0;right:0;top:0;height:20%;pointer-events:none;opacity:0;transition:opacity .5s;background:linear-gradient(to bottom,#06090d 0%,#06090d 35%,rgba(6,9,13,0) 100%)}
 #v-map.tilt #horizon{opacity:1}
+
+/* v0.3.34 judul akordion DATA PETA rapi; tombol peta PDF (tekan lama) */
+#dpBtn{align-items:center;min-height:3.25rem;padding:0 .875rem;gap:.625rem}
+#dpBtn>b{flex:1;font-size:1rem;letter-spacing:.04em}
+#dpSum{color:var(--tx2);font-size:.9375rem;white-space:nowrap}
+#dpSum strong{color:var(--tx);font-weight:700}
+#dpBtn>i{padding:0}
+#mapPdf{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
